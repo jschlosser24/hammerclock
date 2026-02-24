@@ -2,7 +2,7 @@ import {Tabs} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
 import {useColorScheme} from '@/components/useColorScheme';
 import {getTailwindColor} from '@/lib/colors';
-import {Platform, View} from 'react-native';
+import {Platform} from 'react-native';
 
 export default function AppLayout() {
     const colorScheme = useColorScheme();

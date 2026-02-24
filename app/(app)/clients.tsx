@@ -1,5 +1,5 @@
 // e.g. app/(app)/dashboard.tsx
-import { View, Text } from 'react-native';
+import {Text, View} from 'react-native';
 
 export default function Dashboard() {
     return (
@@ -7,7 +7,7 @@ export default function Dashboard() {
             <Text className="text-3xl font-bold text-primary dark:text-primary-light">
                 Hammer & Clock Clients – Styles Working!
             </Text>
-            <View className="mt-8 w-64 h-64 bg-emerald-500 rounded-2xl shadow-lg" />
+            <View className="mt-8 w-64 h-64 bg-emerald-500 rounded-2xl shadow-lg"/>
         </View>
     );
 }

@@ -1,14 +1,14 @@
 // app/(auth)/sign-in.tsx
-import { useSignIn } from '@clerk/clerk-expo';
-import type { EmailCodeFactor } from '@clerk/types';
-import { Link, useRouter } from 'expo-router';
+import {useSignIn} from '@clerk/clerk-expo';
+import type {EmailCodeFactor} from '@clerk/types';
+import {Link, useRouter} from 'expo-router';
 import * as React from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons'; // for Google icon
+import {Pressable, Text, TextInput, View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {Ionicons} from '@expo/vector-icons'; // for Google icon
 
 export default function SignInScreen() {
-    const { signIn, setActive, isLoaded } = useSignIn();
+    const {signIn, setActive, isLoaded} = useSignIn();
     const router = useRouter();
 
     const [emailAddress, setEmailAddress] = React.useState('');
@@ -43,7 +43,7 @@ export default function SignInScreen() {
             if (signInAttempt.status === 'complete') {
                 await setActive({
                     session: signInAttempt.createdSessionId,
-                    navigate: async ({ session }) => {
+                    navigate: async ({session}) => {
                         if (session?.currentTask) {
                             console.log(session?.currentTask);
                             return;
@@ -83,7 +83,7 @@ export default function SignInScreen() {
             if (signInAttempt.status === 'complete') {
                 await setActive({
                     session: signInAttempt.createdSessionId,
-                    navigate: async ({ session }) => {
+                    navigate: async ({session}) => {
                         if (session?.currentTask) {
                             console.log(session?.currentTask);
                             return;
@@ -104,7 +104,8 @@ export default function SignInScreen() {
         return (
             <SafeAreaView className="flex-1 bg-background dark:bg-background-dark">
                 <View className="flex-1 items-center justify-center px-6">
-                    <View className="w-full max-w-md bg-card dark:bg-card-dark rounded-3xl shadow-2xl p-8 border border-border dark:border-border-dark">
+                    <View
+                        className="w-full max-w-md bg-card dark:bg-card-dark rounded-3xl shadow-2xl p-8 border border-border dark:border-border-dark">
                         <Text className="text-2xl font-bold text-center text-foreground dark:text-foreground-dark mb-4">
                             Verify Your Email
                         </Text>
@@ -138,7 +139,8 @@ export default function SignInScreen() {
     return (
         <SafeAreaView className="flex-1 bg-background dark:bg-background-dark">
             <View className="flex-1 items-center justify-center px-6">
-                <View className="w-full max-w-md bg-card dark:bg-card-dark rounded-3xl shadow-2xl p-8 border border-border dark:border-border-dark">
+                <View
+                    className="w-full max-w-md bg-card dark:bg-card-dark rounded-3xl shadow-2xl p-8 border border-border dark:border-border-dark">
                     {/* Header */}
                     <Text className="text-3xl font-bold text-center text-foreground dark:text-foreground-dark mb-2">
                         Hammer & Clock
@@ -152,7 +154,7 @@ export default function SignInScreen() {
                         className="flex-row items-center justify-center bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 py-4 rounded-xl mb-6 shadow-sm active:opacity-90 transition-opacity"
                         onPress={onGoogleSignInPress}
                     >
-                        <Ionicons name="logo-google" size={20} color="#4285F4" style={{ marginRight: 12 }} />
+                        <Ionicons name="logo-google" size={20} color="#4285F4" style={{marginRight: 12}}/>
                         <Text className="text-foreground dark:text-foreground-dark text-lg font-medium">
                             Continue with Google
                         </Text>
@@ -160,9 +162,9 @@ export default function SignInScreen() {
 
                     {/* Divider */}
                     <View className="flex-row items-center mb-6">
-                        <View className="flex-1 h-px bg-gray-300 dark:bg-gray-600" />
+                        <View className="flex-1 h-px bg-gray-300 dark:bg-gray-600"/>
                         <Text className="mx-4 text-muted-foreground dark:text-muted-foreground-dark text-sm">or</Text>
-                        <View className="flex-1 h-px bg-gray-300 dark:bg-gray-600" />
+                        <View className="flex-1 h-px bg-gray-300 dark:bg-gray-600"/>
                     </View>
 
                     {/* Email */}

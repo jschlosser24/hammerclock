@@ -3,7 +3,7 @@ import {Ionicons} from '@expo/vector-icons';
 import {useColorScheme} from '@/components/useColorScheme';
 import {getTailwindColor} from '@/lib/colors';
 import {SignOutButton} from '@/components/SignOutButton';
-import {View, Text, Platform} from 'react-native';
+import {Platform, Text, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 
 export default function AppLayout() {
@@ -14,11 +14,12 @@ export default function AppLayout() {
     return (
         <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={['top']}>
             {/* Custom header above tabs */}
-            <View className="flex-row items-center justify-between px-4 py-3 bg-card dark:bg-card-dark border-b border-border dark:border-border-dark">
+            <View
+                className="flex-row items-center justify-between px-4 py-3 bg-card dark:bg-card-dark border-b border-border dark:border-border-dark">
                 <Text className="text-xl font-bold text-foreground dark:text-foreground-dark">
                     Hammer & Clock
                 </Text>
-                <SignOutButton />
+                <SignOutButton/>
             </View>
 
             {/* Tabs below the header */}

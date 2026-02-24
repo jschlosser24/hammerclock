@@ -1,13 +1,13 @@
 // app/(auth)/sign-up.tsx
-import { useSignUp } from '@clerk/clerk-expo';
-import { Link, useRouter } from 'expo-router';
+import {useSignUp} from '@clerk/clerk-expo';
+import {Link, useRouter} from 'expo-router';
 import * as React from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons'; // for Google icon
+import {Pressable, Text, TextInput, View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {Ionicons} from '@expo/vector-icons'; // for Google icon
 
 export default function SignUpScreen() {
-    const { isLoaded, signUp, setActive } = useSignUp();
+    const {isLoaded, signUp, setActive} = useSignUp();
     const router = useRouter();
 
     const [emailAddress, setEmailAddress] = React.useState('');
@@ -40,7 +40,7 @@ export default function SignUpScreen() {
                 password,
             });
 
-            await signUp.prepareEmailAddressVerification({ strategy: 'email_code' });
+            await signUp.prepareEmailAddressVerification({strategy: 'email_code'});
             setPendingVerification(true);
         } catch (err) {
             console.error(JSON.stringify(err, null, 2));
@@ -52,12 +52,12 @@ export default function SignUpScreen() {
         if (!isLoaded) return;
 
         try {
-            const signUpAttempt = await signUp.attemptEmailAddressVerification({ code });
+            const signUpAttempt = await signUp.attemptEmailAddressVerification({code});
 
             if (signUpAttempt.status === 'complete') {
                 await setActive({
                     session: signUpAttempt.createdSessionId,
-                    navigate: async ({ session }) => {
+                    navigate: async ({session}) => {
                         if (session?.currentTask) {
                             console.log(session?.currentTask);
                             return;
@@ -78,7 +78,8 @@ export default function SignUpScreen() {
         return (
             <SafeAreaView className="flex-1 bg-background dark:bg-background-dark">
                 <View className="flex-1 items-center justify-center px-6">
-                    <View className="w-full max-w-md bg-card dark:bg-card-dark rounded-3xl shadow-2xl p-8 border border-border dark:border-border-dark">
+                    <View
+                        className="w-full max-w-md bg-card dark:bg-card-dark rounded-3xl shadow-2xl p-8 border border-border dark:border-border-dark">
                         <Text className="text-2xl font-bold text-center text-foreground dark:text-foreground-dark mb-4">
                             Verify Your Email
                         </Text>
@@ -112,7 +113,8 @@ export default function SignUpScreen() {
     return (
         <SafeAreaView className="flex-1 bg-background dark:bg-background-dark">
             <View className="flex-1 items-center justify-center px-6">
-                <View className="w-full max-w-md bg-card dark:bg-card-dark rounded-3xl shadow-2xl p-8 border border-border dark:border-border-dark">
+                <View
+                    className="w-full max-w-md bg-card dark:bg-card-dark rounded-3xl shadow-2xl p-8 border border-border dark:border-border-dark">
                     {/* Header */}
                     <Text className="text-3xl font-bold text-center text-foreground dark:text-foreground-dark mb-2">
                         Create Account
@@ -126,7 +128,7 @@ export default function SignUpScreen() {
                         className="flex-row items-center justify-center bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 py-4 rounded-xl mb-6 shadow-sm active:opacity-90 transition-opacity"
                         onPress={onGoogleSignUpPress}
                     >
-                        <Ionicons name="logo-google" size={20} color="#4285F4" style={{ marginRight: 12 }} />
+                        <Ionicons name="logo-google" size={20} color="#4285F4" style={{marginRight: 12}}/>
                         <Text className="text-foreground dark:text-foreground-dark text-lg font-medium">
                             Sign up with Google
                         </Text>
@@ -134,9 +136,9 @@ export default function SignUpScreen() {
 
                     {/* Divider */}
                     <View className="flex-row items-center mb-6">
-                        <View className="flex-1 h-px bg-gray-300 dark:bg-gray-600" />
+                        <View className="flex-1 h-px bg-gray-300 dark:bg-gray-600"/>
                         <Text className="mx-4 text-muted-foreground dark:text-muted-foreground-dark text-sm">or</Text>
-                        <View className="flex-1 h-px bg-gray-300 dark:bg-gray-600" />
+                        <View className="flex-1 h-px bg-gray-300 dark:bg-gray-600"/>
                     </View>
 
                     {/* Email */}

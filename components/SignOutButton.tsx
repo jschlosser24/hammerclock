@@ -29,7 +29,7 @@ export function SignOutButton() {
       className="flex-row items-center"
     >
       <View className="w-20 h-8 rounded-full bg-primary items-center justify-center">
-        <Text className="text-white text-sm font-semibold">Sign Out</Text>
+        <Text className="text-foreground dark:text-foreground-dark text-sm font-semibold">Sign Out</Text>
       </View>
     </Pressable>
   );

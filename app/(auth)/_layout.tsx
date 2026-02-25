@@ -5,7 +5,7 @@ export default function AuthRoutesLayout() {
     const {isSignedIn} = useAuth()
 
     if (isSignedIn) {
-        return <Redirect href={'/(app)/dashboard'}/>
+        return <Redirect href={'/(tabs)/dashboard'}/>
     }
 
     return <Stack/>

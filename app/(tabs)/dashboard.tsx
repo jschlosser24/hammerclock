@@ -1,4 +1,3 @@
-// e.g. app/(app)/dashboard.tsx
 import {Text, View} from 'react-native';
 
 export default function Dashboard() {

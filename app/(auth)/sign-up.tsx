@@ -23,7 +23,7 @@ export default function SignUpScreen() {
             await signUp.authenticateWithRedirect({
                 strategy: 'oauth_google',
                 redirectUrl: '/(auth)/sso-callback', // Clerk handles this automatically
-                redirectUrlComplete: '/(app)/dashboard',
+                redirectUrlComplete: '/(tabs)/dashboard',
             });
         } catch (err) {
             console.error('Google sign-up error:', JSON.stringify(err, null, 2));
@@ -62,7 +62,7 @@ export default function SignUpScreen() {
                             console.log(session?.currentTask);
                             return;
                         }
-                        router.replace('/(app)/dashboard');
+                        router.replace('/(tabs)/dashboard');
                     },
                 });
             } else {
@@ -101,7 +101,7 @@ export default function SignUpScreen() {
                             className="bg-primary py-4 rounded-xl items-center shadow-md active:opacity-90 transition-opacity"
                             onPress={onVerifyPress}
                         >
-                            <Text className="text-white text-lg font-semibold">Verify Code</Text>
+                            <Text className="text-foreground dark:text-foreground-dark text-lg font-semibold">Verify Code</Text>
                         </Pressable>
                     </View>
                 </View>
@@ -177,7 +177,7 @@ export default function SignUpScreen() {
                         onPress={onSignUpPress}
                         disabled={!emailAddress || !password}
                     >
-                        <Text className="text-white text-lg font-semibold">Create Account</Text>
+                        <Text className="text-foreground dark:text-foreground-dark text-lg font-semibold">Create Account</Text>
                     </Pressable>
 
                     {/* Sign In link */}

@@ -2,7 +2,9 @@ import {Tabs} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
 import {useColorScheme} from '@/components/useColorScheme';
 import {getTailwindColor} from '@/lib/colors';
-import {Platform} from 'react-native';
+import {SignOutButton} from '@/components/SignOutButton';
+import {Platform, Text, View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 
 export default function AppLayout() {
     const colorScheme = useColorScheme();
@@ -10,35 +12,43 @@ export default function AppLayout() {
     const isWeb = Platform.OS === 'web';
 
     return (
-        <Tabs
-            screenOptions={{
-                tabBarActiveTintColor: getTailwindColor('primary'),
-                tabBarStyle: {
-                    backgroundColor: isDark ? getTailwindColor('card.dark') : getTailwindColor('card'),
-                },
-                tabBarInactiveTintColor: isDark ? getTailwindColor('muted.dark') : getTailwindColor('muted'),
-                tabBarPosition: isWeb ? 'top' : 'bottom',
-                headerStyle: {
-                    backgroundColor: isDark ? getTailwindColor('card.dark') : getTailwindColor('card'),
-                },
-                headerTintColor: isDark ? getTailwindColor('foreground.dark') : getTailwindColor('foreground'),
-            }}
-        >
-            <Tabs.Screen
-                name="dashboard"
-                options={{
-                    title: 'Dashboard',
-                    tabBarIcon: ({color}) => <Ionicons name="grid" size={24} color={color}/>,
+        <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={['top']}>
+            {/* Custom header above tabs */}
+            <View
+                className="flex-row items-center justify-between px-4 py-3 bg-card dark:bg-card-dark border-b border-border dark:border-border-dark">
+                <Text className="text-xl font-bold text-foreground dark:text-foreground-dark">
+                    Hammer & Clock
+                </Text>
+                <SignOutButton/>
+            </View>
+
+            {/* Tabs below the header */}
+            <Tabs
+                screenOptions={{
+                    tabBarActiveTintColor: getTailwindColor('primary'),
+                    tabBarStyle: {
+                        backgroundColor: isDark ? getTailwindColor('card.dark') : getTailwindColor('card'),
+                    },
+                    tabBarInactiveTintColor: isDark ? getTailwindColor('muted.dark') : getTailwindColor('muted'),
+                    tabBarPosition: isWeb ? 'top' : 'bottom',
+                    headerShown: false,
                 }}
-            />
-            <Tabs.Screen
-                name="clients"
-                options={{
-                    title: 'Clients',
-                    tabBarIcon: ({color}) => <Ionicons name="people" size={24} color={color}/>,
-                }}
-            />
-            {/* Add Clients, Jobs, Invoices tabs */}
-        </Tabs>
+            >
+                <Tabs.Screen
+                    name="dashboard"
+                    options={{
+                        title: 'Dashboard',
+                        tabBarIcon: ({color}) => <Ionicons name="grid" size={24} color={color}/>,
+                    }}
+                />
+                <Tabs.Screen
+                    name="clients"
+                    options={{
+                        title: 'Clients',
+                        tabBarIcon: ({color}) => <Ionicons name="people" size={24} color={color}/>,
+                    }}
+                />
+            </Tabs>
+        </SafeAreaView>
     );
 }

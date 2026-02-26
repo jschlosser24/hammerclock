@@ -73,67 +73,67 @@ function RootLayoutNav() {
             <View className={`flex-1 ${colorScheme === 'dark' ? 'dark' : ''}`}>
                 <ClerkProvider tokenCache={tokenCache}>
                     <SupabaseAuthSync>
-                        {inAuthGroup ? (
-                            // Auth routes - always render them
-                            <Slot/>
-                        ) : (
-                            // App routes - only show signed-in
-                            <>
-                                <SignedIn>
-                                    <Slot/>
-                                </SignedIn>
-                                <SignedOut>
-                                    {/* Landing/auth card for unsigned users */}
-                                    <SafeAreaView className="flex-1 bg-background dark:bg-background-dark">
-                                        <View className="flex-1 items-center justify-center px-6 py-12">
-                                            {/* Card container */}
-                                            <View
-                                                className="w-full max-w-md bg-white dark:bg-gray-900 rounded-3xl shadow-2xl overflow-hidden border border-gray-200 dark:border-gray-700">
-                                                {/* Header */}
-                                                <View className="px-8 pt-10 pb-6 bg-primary/10 dark:bg-primary/20">
-                                                    <Text
-                                                        className="text-3xl font-bold text-center text-primary dark:text-primary-light">
-                                                        Hammer & Clock
-                                                    </Text>
-                                                    <Text
-                                                        className="text-center text-gray-600 dark:text-gray-300 mt-3 text-lg">
-                                                        Track time. Bill clients. Get paid.
-                                                    </Text>
-                                                </View>
-
-                                                {/* Buttons area */}
-                                                <View className="p-8 space-y-6">
-                                                    <Pressable
-                                                        onPress={() => router.push('/(auth)/sign-in')}
-                                                        className="bg-primary py-5 rounded-xl items-center shadow-md active:opacity-90 transition-opacity hover:bg-primary-hover"
-                                                    >
-                                                        <Text className="text-foreground dark:text-foreground-dark text-xl font-semibold">
-                                                            Sign In
-                                                        </Text>
-                                                    </Pressable>
-
-                                                    <Pressable
-                                                        onPress={() => router.push('/(auth)/sign-up')}
-                                                        className="border-2 border-primary py-5 rounded-xl items-center bg-transparent active:bg-primary/10 transition-colors hover:bg-primary-hover/10"
-                                                    >
+                            {inAuthGroup ? (
+                                // Auth routes - always render them
+                                <Slot/>
+                            ) : (
+                                // App routes - only show signed-in
+                                <>
+                                    <SignedIn>
+                                        <Slot/>
+                                    </SignedIn>
+                                    <SignedOut>
+                                        {/* Landing/auth card for unsigned users */}
+                                        <SafeAreaView className="flex-1 bg-background dark:bg-background-dark">
+                                            <View className="flex-1 items-center justify-center px-6 py-12">
+                                                {/* Card container */}
+                                                <View
+                                                    className="w-full max-w-md bg-white dark:bg-gray-900 rounded-3xl shadow-2xl overflow-hidden border border-gray-200 dark:border-gray-700">
+                                                    {/* Header */}
+                                                    <View className="px-8 pt-10 pb-6 bg-primary/10 dark:bg-primary/20">
                                                         <Text
-                                                            className="text-primary dark:text-primary-light text-xl font-semibold">
-                                                            Create Account
+                                                            className="text-3xl font-bold text-center text-primary dark:text-primary-light">
+                                                            Hammer & Clock
                                                         </Text>
-                                                    </Pressable>
+                                                        <Text
+                                                            className="text-center text-gray-600 dark:text-gray-300 mt-3 text-lg">
+                                                            Track time. Bill clients. Get paid.
+                                                        </Text>
+                                                    </View>
 
-                                                    {/* Optional: guest / demo link */}
-                                                    <Text
-                                                        className="text-center text-gray-500 dark:text-gray-400 text-sm mt-4">
-                                                        Or continue as guest (coming soon)
-                                                    </Text>
+                                                    {/* Buttons area */}
+                                                    <View className="p-8 space-y-6">
+                                                        <Pressable
+                                                            onPress={() => router.push('/(auth)/sign-in')}
+                                                            className="bg-primary py-5 rounded-xl items-center shadow-md active:opacity-90 transition-opacity hover:bg-primary-hover"
+                                                        >
+                                                            <Text className="text-foreground dark:text-foreground-dark text-xl font-semibold">
+                                                                Sign In
+                                                            </Text>
+                                                        </Pressable>
+
+                                                        <Pressable
+                                                            onPress={() => router.push('/(auth)/sign-up')}
+                                                            className="border-2 border-primary py-5 rounded-xl items-center bg-transparent active:bg-primary/10 transition-colors hover:bg-primary-hover/10"
+                                                        >
+                                                            <Text
+                                                                className="text-primary dark:text-primary-light text-xl font-semibold">
+                                                                Create Account
+                                                            </Text>
+                                                        </Pressable>
+
+                                                        {/* Optional: guest / demo link */}
+                                                        <Text
+                                                            className="text-center text-gray-500 dark:text-gray-400 text-sm mt-4">
+                                                            Or continue as guest (coming soon)
+                                                        </Text>
+                                                    </View>
                                                 </View>
                                             </View>
-                                        </View>
-                                    </SafeAreaView>
-                                </SignedOut>
-                            </>
-                        )}
+                                        </SafeAreaView>
+                                    </SignedOut>
+                                </>
+                            )}
                     </SupabaseAuthSync>
                 </ClerkProvider>
             </View>

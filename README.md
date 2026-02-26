@@ -7,7 +7,7 @@ A time tracking and client billing application built with Expo and React Native.
 - 🔐 Authentication with Clerk
 - 🗄️ Database with Supabase (integrated with Clerk auth)
 - 📊 Dashboard for time tracking
-- 👥 Client management
+- 👥 Id management
 - 🌙 Dark mode support
 - 📱 Cross-platform (iOS, Android, Web)
 

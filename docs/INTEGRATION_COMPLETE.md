@@ -9,7 +9,6 @@
 ✅ **`lib/SupabaseAuthSync.tsx`** - Auto-syncs Clerk JWT → Supabase  
 ✅ **`lib/database.types.ts`** - TypeScript types for your database  
 ✅ **`app/_layout.tsx`** - Added SupabaseAuthSync wrapper  
-✅ **`components/SupabaseExample.tsx`** - Example usage component  
 ✅ **`docs/CLERK_SUPABASE_SETUP.md`** - Complete setup guide  
 ✅ **`docs/QUICK_START.md`** - Quick reference  
 ✅ **`.env.example`** - Updated with Supabase vars  

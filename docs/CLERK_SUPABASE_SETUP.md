@@ -184,7 +184,7 @@ The `SupabaseAuthSync` component in `app/_layout.tsx` automatically syncs Clerk 
 - Verify RLS policies with `SELECT` permission exist
 - Test with RLS temporarily disabled to isolate the issue
 
-## Example: Creating a Client
+## Example: Creating a Id
 
 ```tsx
 import { supabase } from '@/lib/supabase';

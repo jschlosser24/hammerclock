@@ -1,8 +1,8 @@
-import {Stack} from 'expo-router';
+import {Slot} from 'expo-router';
 
 export default function ModalsLayout() {
     return (
-        <Stack
+        <Slot
             screenOptions={{
                 presentation: 'modal',
                 headerShown: false,

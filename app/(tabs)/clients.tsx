@@ -73,14 +73,10 @@ export default function Clients() {
                                 <button
                                     type="button"
                                     className="w-full px-3 py-2 text-left text-sm text-foreground dark:text-foreground-dark hover:bg-muted/40 dark:hover:bg-muted-dark/40"
-                                    onClick={() => setOpenMenuId(null)}
-                                >
-                                    View
-                                </button>
-                                <button
-                                    type="button"
-                                    className="w-full px-3 py-2 text-left text-sm text-foreground dark:text-foreground-dark hover:bg-muted/40 dark:hover:bg-muted-dark/40"
-                                    onClick={() => setOpenMenuId(null)}
+                                    onClick={() => router.push({
+                                        pathname: '/(client)/client/[id]',
+                                        params: { id: row.original.id }
+                                    })}
                                 >
                                     Edit
                                 </button>

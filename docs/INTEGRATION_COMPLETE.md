@@ -129,7 +129,7 @@ function TestComponent() {
             .from('clients')
             .insert({
                 user_id: userId,
-                name: 'Test Client',
+                name: 'Test Id',
                 email: 'test@example.com',
             })
             .select()

@@ -5,6 +5,7 @@ import {useState} from 'react';
 import {useSupabaseClient} from '@/lib/useSupabaseClient';
 import {useAuth} from '@clerk/clerk-expo';
 import { Database } from '@/lib/database.types';
+import { toast } from 'sonner';
 
 type ClientInsert = Database['public']['Tables']['clients']['Insert'];
 
@@ -29,9 +30,11 @@ export default function NewClient() {
 
     const handleSave = async () => {
         if (!formData.first_name || !formData.last_name) {
-            alert('First name and last name are required');
+            toast.error('First name and last name are required');
             return;
         }
+
+        formData.created_at = new Date().toISOString();
 
         try {
             setLoading(true);
@@ -44,7 +47,7 @@ export default function NewClient() {
             router.push('/(tabs)/clients');
         } catch (err: any) {
             console.error('Error saving client:', err);
-            alert(`Error: ${err.message}`);
+            toast.error(err.message);
         } finally {
             setLoading(false);
         }

@@ -1,18 +1,23 @@
-import {Pressable, Text, View, TextInput} from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
-import {useRouter} from 'expo-router';
+import {Pressable, Text, View, TextInput, Modal} from 'react-native';
 import {useState} from 'react';
 import {useSupabaseClient} from '@/lib/useSupabaseClient';
 import {useAuth} from '@clerk/clerk-expo';
 import { Database } from '@/lib/database.types';
-import { toast } from 'sonner';
+import { useColorScheme } from '@/components/useColorScheme';
 
 type ClientInsert = Database['public']['Tables']['clients']['Insert'];
 
-export default function NewClient() {
-    const router = useRouter();
+interface NewClientModalProps {
+    visible: boolean;
+    onClose: () => void;
+    onSuccess?: () => void;
+}
+
+export default function NewClientModal({ visible, onClose, onSuccess }: NewClientModalProps) {
     const supabase = useSupabaseClient();
     const { userId } = useAuth();
+    const colorScheme = useColorScheme();
+    const isDark = colorScheme === 'dark';
     const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState<ClientInsert>({
         user_id: userId || '',
@@ -30,7 +35,7 @@ export default function NewClient() {
 
     const handleSave = async () => {
         if (!formData.first_name || !formData.last_name) {
-            toast.error('First name and last name are required');
+            alert('First name and last name are required');
             return;
         }
 
@@ -44,18 +49,45 @@ export default function NewClient() {
 
             if (error) throw error;
 
-            router.push('/(tabs)/clients');
+            // Reset form
+            setFormData({
+                user_id: userId || '',
+                first_name: '',
+                last_name: '',
+                email: '',
+                phone: '',
+                city: '',
+                state: '',
+                zip: '',
+                first_street: '',
+                second_street: '',
+                alt_email: '',
+            });
+
+            onSuccess?.();
+            onClose();
         } catch (err: any) {
             console.error('Error saving client:', err);
-            toast.error(err.message);
+            alert(err.message);
         } finally {
             setLoading(false);
         }
     };
 
+    const handleClose = () => {
+        if (!loading) {
+            onClose();
+        }
+    };
+
     return (
-        <SafeAreaView className="flex-1 bg-black/50" edges={['top', 'bottom']}>
-            <View className="flex-1 items-center justify-center px-4">
+        <Modal
+            visible={visible}
+            transparent
+            animationType="fade"
+            onRequestClose={handleClose}
+        >
+            <View style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }} className={`flex-1 items-center justify-center px-4 ${isDark ? 'dark' : ''}`}>
                 {/* Popup Container */}
                 <View className="w-full max-w-md bg-card dark:bg-card-dark rounded-2xl shadow-2xl overflow-hidden border border-border dark:border-border-dark">
                     {/* Header */}
@@ -64,8 +96,9 @@ export default function NewClient() {
                             New Client
                         </Text>
                         <Pressable
-                            onPress={() => router.push('/(tabs)/clients')}
+                            onPress={handleClose}
                             className="p-2 active:opacity-70"
+                            disabled={loading}
                         >
                             <Text className="text-lg font-bold text-foreground dark:text-foreground-dark">✕</Text>
                         </Pressable>
@@ -253,7 +286,7 @@ export default function NewClient() {
                     {/* Footer Buttons */}
                     <View className="flex-row gap-3 px-6 py-4 bg-background dark:bg-background-dark border-t border-border dark:border-border-dark">
                         <Pressable
-                            onPress={() => router.push('/(tabs)/clients')}
+                            onPress={handleClose}
                             className="flex-1 py-3 rounded-lg bg-muted/20 active:opacity-80"
                             disabled={loading}
                         >
@@ -273,6 +306,7 @@ export default function NewClient() {
                     </View>
                 </View>
             </View>
-        </SafeAreaView>
+        </Modal>
     );
 }
+

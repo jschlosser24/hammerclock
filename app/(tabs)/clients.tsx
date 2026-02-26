@@ -4,9 +4,11 @@ import {useRouter} from 'expo-router';
 import {useSupabaseClient} from "@/lib/useSupabaseClient";
 import {useEffect, useState} from "react";
 import {Database} from '@/lib/database.types';
-import {DataTable} from "@/components/DataTable";
+import {DataTable} from "@/components/utils/DataTable";
 import Entypo from '@expo/vector-icons/Entypo';
 import {useColorScheme} from "@/components/useColorScheme";
+import ConfirmationDialog from '@/components/utils/ConfirmationDialog';
+import NewClientModal from '@/components/client/NewClientModal';
 
 type Client = Database['public']['Tables']['clients']['Row'];
 
@@ -19,6 +21,26 @@ export default function Clients() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+    const [showConfirm, setShowConfirm] = useState(false);
+    const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
+    const [showNewClientModal, setShowNewClientModal] = useState(false);
+
+    const handleDelete = async (id: string) => {
+        try {
+            const { error } = await supabase
+                .from('clients')
+                .delete()
+                .eq('id', id);
+
+            if (error) throw error;
+
+            // Refresh the data after successful deletion
+            await fetchData();
+        } catch (err: any) {
+            console.error('Error deleting client:', err);
+            alert(err.message);
+        }
+    }
 
     const columns = [
         {
@@ -83,7 +105,12 @@ export default function Clients() {
                                 <button
                                     type="button"
                                     className="w-full px-3 py-2 text-left text-sm text-red-500 hover:bg-red-500/10"
-                                    onClick={() => setOpenMenuId(null)}
+                                    onClick={() => {
+                                        setOpenMenuId(null);
+                                        setClientToDelete(row.original);
+                                        setShowConfirm(true);
+                                    }
+                                    }
                                 >
                                     Delete
                                 </button>
@@ -95,26 +122,26 @@ export default function Clients() {
         },
     ];
 
-    useEffect(() => {
-        async function fetchData() {
-            try {
-                setLoading(true);
+    const fetchData = async () => {
+        try {
+            setLoading(true);
 
-                const {data, error} = await supabase
-                    .from('clients')
-                    .select('*');
+            const {data, error} = await supabase
+                .from('clients')
+                .select('*');
 
-                if (error) throw error;
+            if (error) throw error;
 
-                setData(data || []);
-            } catch (err: any) {
-                console.error('Error fetching data:', err);
-                setError(err.message);
-            } finally {
-                setLoading(false);
-            }
+            setData(data || []);
+        } catch (err: any) {
+            console.error('Error fetching data:', err);
+            setError(err.message);
+        } finally {
+            setLoading(false);
         }
+    };
 
+    useEffect(() => {
         fetchData();
     }, [supabase]);
 
@@ -140,12 +167,36 @@ export default function Clients() {
 
     return (
         <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={['top']}>
+            <NewClientModal
+                visible={showNewClientModal}
+                onClose={() => setShowNewClientModal(false)}
+                onSuccess={() => fetchData()}
+            />
+            <ConfirmationDialog
+                visible={showConfirm && clientToDelete !== null}
+                title="Delete Client"
+                message={`Are you sure you want to delete this client (${clientToDelete?.first_name} ${clientToDelete?.last_name})? This action cannot be undone.`}
+                onConfirm={async () => {
+                    if (clientToDelete) {
+                        await handleDelete(clientToDelete.id);
+                    }
+                    setShowConfirm(false);
+                    setClientToDelete(null);
+                }}
+                onCancel={() => {
+                    setShowConfirm(false);
+                    setClientToDelete(null);
+                }}
+                confirmText="Delete"
+                cancelText="Cancel"
+                variant="destructive"
+            />
             <View className="flex-1">
                 <View className="flex-row items-center justify-between px-4 py-3">
                     <Text className="text-xl font-bold mb-4 text-foreground dark:text-foreground-dark">Clients</Text>
                     <Pressable
                         className="w-32 h-8 rounded-full bg-primary items-center justify-center"
-                        onPress={() => router.push('/(modals)/new-client')}
+                        onPress={() => setShowNewClientModal(true)}
                     >
                         <Text className="text-foreground dark:text-foreground-dark font-semibold text-center">
                             + New Client

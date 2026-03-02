@@ -9,38 +9,57 @@ import {
     useReactTable,
     VisibilityState,
     ColumnFiltersState,
+    ColumnSort
 } from '@tanstack/react-table';
 import { useState } from 'react';
 import Entypo from '@expo/vector-icons/Entypo';
-import {useColorScheme} from "@/components/useColorScheme";
+import '../styles/datatable.css';
 
 interface DataTableProps<TData, TValue> {
     columns: ColumnDef<TData, TValue>[];
     data: TData[];
+    initialSort?: ColumnSort[];
+    sorting?: SortingState;
+    onSortingChange?: (sorting: SortingState) => void;
     onRowClick?: (row: TData) => void;
 }
 
 export function DataTable<TData, TValue>({
                                              columns,
                                              data,
+                                             initialSort,
+                                             sorting: controlledSorting,
+                                             onSortingChange,
                                              onRowClick,
                                          }: DataTableProps<TData, TValue>) {
-    const [sorting, setSorting] = useState<SortingState>([]);
+    // Only use internal state if NOT controlled
+    const [internalSorting, setInternalSorting] = useState<SortingState>(initialSort ?? []);
     const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 
-    const colorScheme = useColorScheme();
-    const isDark = colorScheme === 'dark';
+    // Determine which sorting to use
+    const isControlled = controlledSorting !== undefined && onSortingChange !== undefined;
+    const activeSorting = isControlled ? controlledSorting : internalSorting;
+
+    const handleSortingChange = (updaterOrValue: typeof activeSorting | ((old: typeof activeSorting) => typeof activeSorting)) => {
+        const newSorting = typeof updaterOrValue === 'function' ? updaterOrValue(activeSorting) : updaterOrValue;
+
+        if (isControlled && onSortingChange) {
+            onSortingChange(newSorting);
+        } else {
+            setInternalSorting(newSorting);
+        }
+    };
 
     const table = useReactTable({
         data,
         columns,
         state: {
-            sorting,
+            sorting: activeSorting,
             columnFilters,
             columnVisibility,
         },
-        onSortingChange: setSorting,
+        onSortingChange: handleSortingChange,
         onColumnFiltersChange: setColumnFilters,
         onColumnVisibilityChange: setColumnVisibility,
         getCoreRowModel: getCoreRowModel(),
@@ -63,16 +82,22 @@ export function DataTable<TData, TValue>({
                                     <div
                                         className={
                                             header.column.getCanSort()
-                                                ? 'cursor-pointer select-none flex items-center gap-2 hover:text-foreground'
+                                                ? 'cursor-pointer select-none sortable-header hover:text-foreground'
                                                 : ''
                                         }
                                         onClick={header.column.getToggleSortingHandler()}
+                                        data-sorted={header.column.getIsSorted()}
                                     >
                                         {flexRender(header.column.columnDef.header, header.getContext())}
-                                        {{
-                                            asc: <Entypo name='arrow-up' size={24} color={isDark ? '#94a3b8' : '#64748b'} />,
-                                            desc: <Entypo name='arrow-down' size={24} color={isDark ? '#94a3b8' : '#64748b'} />,
-                                        }[header.column.getIsSorted() as string] ?? null}
+                                        {header.column.getCanSort() && (
+                                            <span className="sort-icon">
+                                                {header.column.getIsSorted() === 'asc' ? (
+                                                    <Entypo name='arrow-up' size={14} color="currentColor" />
+                                                ) : header.column.getIsSorted() === 'desc' ? (
+                                                    <Entypo name='arrow-down' size={14} color="currentColor" />
+                                                ) : null}
+                                            </span>
+                                        )}
                                     </div>
                                 )}
                             </th>

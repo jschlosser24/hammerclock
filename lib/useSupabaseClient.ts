@@ -36,7 +36,7 @@ export function useSupabaseClient(): SupabaseClient {
         };
 
         updateToken();
-    }, [userId, getToken]);
+    }, [userId]);
 
     const client = useMemo(() => {
         return createClient<Database>(supabaseUrl, supabaseAnonKey, {

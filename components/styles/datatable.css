@@ -1,0 +1,26 @@
+/* DataTable styling for fixed sort icon spacing */
+.sortable-header {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    white-space: nowrap;
+}
+
+.sort-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    color: inherit;
+}
+
+/* Reserve space for icon even when not visible */
+.sortable-header .sort-icon::before {
+    content: '';
+    position: absolute;
+    width: 1rem;
+    height: 1rem;
+}
+

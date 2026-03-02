@@ -1,16 +1,24 @@
 import {ActivityIndicator, Pressable, Text, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {useRouter} from 'expo-router';
+import {useRouter, useFocusEffect} from 'expo-router';
 import {useSupabaseClient} from "@/lib/useSupabaseClient";
-import {useEffect, useState} from "react";
+import {useEffect, useState, useCallback} from "react";
 import {Database} from '@/lib/database.types';
 import {DataTable} from "@/components/utils/DataTable";
 import Entypo from '@expo/vector-icons/Entypo';
 import {useColorScheme} from "@/components/useColorScheme";
 import ConfirmationDialog from '@/components/utils/ConfirmationDialog';
 import NewClientModal from '@/components/client/NewClientModal';
+import {ColumnSort, ColumnDef} from '@tanstack/react-table';
 
 type Client = Database['public']['Tables']['clients']['Row'];
+
+const INITIAL_SORT: ColumnSort[] = [
+    {
+        id: 'first_name',
+        desc: false,
+    },
+];
 
 export default function Clients() {
     const colorScheme = useColorScheme();
@@ -24,6 +32,30 @@ export default function Clients() {
     const [showConfirm, setShowConfirm] = useState(false);
     const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
     const [showNewClientModal, setShowNewClientModal] = useState(false);
+    const [sortingState, setSortingState] = useState<ColumnSort[]>(INITIAL_SORT);
+
+    // Reset sorting every time the route is focused
+    useFocusEffect(
+        useCallback(() => {
+            setSortingState(INITIAL_SORT);
+        }, [])
+    );
+
+    // Close menu when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            const target = event.target as HTMLElement;
+            // Don't close if clicking on the dots button or inside the menu
+            if (!target.closest('button[type="button"]') || target.closest('.actions-menu')) {
+                setOpenMenuId(null);
+            }
+        };
+
+        if (openMenuId !== null) {
+            document.addEventListener('click', handleClickOutside);
+            return () => document.removeEventListener('click', handleClickOutside);
+        }
+    }, [openMenuId]);
 
     const handleDelete = async (id: string) => {
         try {
@@ -42,7 +74,7 @@ export default function Clients() {
         }
     }
 
-    const columns = [
+    const columns: ColumnDef<Client>[] = [
         {
             accessorKey: 'first_name',
             header: 'First Name',
@@ -56,22 +88,26 @@ export default function Clients() {
         {
             accessorKey: 'email',
             header: 'Email',
+            enableSorting: false,
             cell: ({row}: { row: { original: Client } }) => row.original.email,
         },
         {
             accessorKey: 'phone',
             header: 'Phone',
+            enableSorting: false,
             cell: ({row}: { row: { original: Client } }) => row.original.phone,
         },
         {
             accessorKey: 'address',
             header: 'Address',
+            enableSorting: false,
             cell: ({row}: { row: { original: Client } }) =>
                 `${row.original.first_street}${row.original.second_street ? ' ' + row.original.second_street : ''}${row.original.city ? ', ' + row.original.city : ''}${row.original.state ? ', ' + row.original.state : ''}${row.original.zip ? ' ' + row.original.zip : ''}`,
         },
         {
             accessorKey: 'actions',
             header: 'Actions',
+            enableSorting: false,
             cell: ({row}: { row: { original: Client } }) => {
                 const isOpen = openMenuId === row.original.id;
 
@@ -89,16 +125,20 @@ export default function Clients() {
                         </button>
                         {isOpen && (
                             <div
-                                className="absolute right-0 mt-2 w-32 rounded-lg border border-border dark:border-border-dark bg-card dark:bg-card-dark shadow-lg z-10"
+                                className="actions-menu absolute right-0 mt-2 w-32 rounded-lg border border-border dark:border-border-dark bg-card dark:bg-card-dark shadow-lg z-10"
                                 onClick={(event) => event.stopPropagation()}
                             >
                                 <button
                                     type="button"
                                     className="w-full px-3 py-2 text-left text-sm text-foreground dark:text-foreground-dark hover:bg-muted/40 dark:hover:bg-muted-dark/40"
-                                    onClick={() => router.push({
-                                        pathname: '/(client)/client/[id]',
-                                        params: { id: row.original.id }
-                                    })}
+                                    onClick={(event) => {
+                                        event.stopPropagation();
+                                        event.preventDefault();
+                                        router.push({
+                                            pathname: '/(client)/client/[id]',
+                                            params: { id: row.original.id }
+                                        });
+                                    }}
                                 >
                                     Edit
                                 </button>
@@ -203,7 +243,12 @@ export default function Clients() {
                         </Text>
                     </Pressable>
                 </View>
-                <DataTable columns={columns} data={data} />
+                <DataTable
+                    columns={columns}
+                    data={data}
+                    sorting={sortingState}
+                    onSortingChange={setSortingState}
+                />
             </View>
         </SafeAreaView>
     );

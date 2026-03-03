@@ -12,7 +12,7 @@ import {
     ColumnSort
 } from '@tanstack/react-table';
 import { useState } from 'react';
-import Entypo from '@expo/vector-icons/Entypo';
+import {Ionicons} from '@expo/vector-icons';
 import '../styles/datatable.css';
 
 interface DataTableProps<TData, TValue> {
@@ -92,9 +92,9 @@ export function DataTable<TData, TValue>({
                                         {header.column.getCanSort() && (
                                             <span className="sort-icon">
                                                 {header.column.getIsSorted() === 'asc' ? (
-                                                    <Entypo name='arrow-up' size={14} color="currentColor" />
+                                                    <Ionicons name='caret-up' size={14} color="currentColor"/>
                                                 ) : header.column.getIsSorted() === 'desc' ? (
-                                                    <Entypo name='arrow-down' size={14} color="currentColor" />
+                                                    <Ionicons name='caret-down' size={14} color="currentColor"/>
                                                 ) : null}
                                             </span>
                                         )}

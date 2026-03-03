@@ -63,10 +63,11 @@ Users only see their own data ✅
 Run this SQL in the Supabase SQL Editor:
 
 ```sql
--- Create a clients table
-CREATE TABLE clients (
+-- Create a client table
+CREATE TABLE client
+(
                          id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-                         user_id TEXT NOT NULL, -- Clerk user ID
+                         clerk_id TEXT NOT NULL, -- Clerk user ID
                          first_name TEXT NOT NULL,
                          last_name TEXT NOT NULL,
                          first_street TEXT,
@@ -82,31 +83,32 @@ CREATE TABLE clients (
 );
 
 -- Enable RLS
-ALTER TABLE clients ENABLE ROW LEVEL SECURITY;
+ALTER TABLE client
+    ENABLE ROW LEVEL SECURITY;
 
 -- Policy: Users can only see their own clients
 CREATE POLICY "Users can view own clients"
-    ON clients
+    ON client
     FOR SELECT
-    USING (auth.jwt() ->> 'sub' = user_id);
+    USING (auth.jwt() ->> 'sub' = clerk_id);
 
 -- Policy: Users can insert their own clients
 CREATE POLICY "Users can insert own clients"
-    ON clients
+    ON client
     FOR INSERT
-    WITH CHECK (auth.jwt() ->> 'sub' = user_id);
+    WITH CHECK (auth.jwt() ->> 'sub' = clerk_id);
 
 -- Policy: Users can update their own clients
 CREATE POLICY "Users can update own clients"
-    ON clients
+    ON client
     FOR UPDATE
-    USING (auth.jwt() ->> 'sub' = user_id);
+    USING (auth.jwt() ->> 'sub' = clerk_id);
 
 -- Policy: Users can delete their own clients
 CREATE POLICY "Users can delete own clients"
-    ON clients
+    ON client
     FOR DELETE
-    USING (auth.jwt() ->> 'sub' = user_id);
+    USING (auth.jwt() ->> 'sub' = clerk_id);
 ```
 
 **Important:** `auth.jwt() ->> 'sub'` extracts the Clerk user ID from the JWT.
@@ -125,9 +127,9 @@ function TestComponent() {
     const testDatabase = async () => {
         // Create a test client
         const { data, error } = await supabase
-            .from('clients')
+            .from('client')
             .insert({
-                user_id: userId,
+                clerk_id: userId,
                 name: 'Test Id',
                 email: 'test@example.com',
             })
@@ -179,11 +181,12 @@ npx supabase gen types typescript --project-id exlflmbaicfrxnyfxgvf > lib/databa
 
 ### "Row level security policy violation"
 → Check that your table has RLS enabled  
-→ Verify policies use `auth.jwt() ->> 'sub' = user_id`  
+→ Verify policies use `auth.jwt() ->> 'sub' = clerk_id`  
 → Ensure you're signed in before querying
 
 ### No data returned
-→ Check that `user_id` column matches Clerk's `userId`  
+
+→ Check that `clerk_id` column matches Clerk's `userId`  
 → Verify RLS policies exist for SELECT operations
 
 ## That's It! 🎉

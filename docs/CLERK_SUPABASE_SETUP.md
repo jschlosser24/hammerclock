@@ -49,9 +49,10 @@ In Supabase SQL Editor, create tables with RLS policies that use Clerk user IDs:
 
 ```sql
 -- Create a clients table
-CREATE TABLE clients (
+CREATE TABLE client
+(
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id TEXT NOT NULL, -- Clerk user ID
+    clerk_id TEXT NOT NULL, -- Clerk user ID
     first_name TEXT NOT NULL,
     last_name TEXT NOT NULL,
     first_street TEXT,
@@ -67,31 +68,32 @@ CREATE TABLE clients (
 );
 
 -- Enable RLS
-ALTER TABLE clients ENABLE ROW LEVEL SECURITY;
+ALTER TABLE client
+   ENABLE ROW LEVEL SECURITY;
 
 -- Policy: Users can only see their own clients
 CREATE POLICY "Users can view own clients"
-    ON clients
+   ON client
     FOR SELECT
-    USING (auth.jwt() ->> 'sub' = user_id);
+   USING (auth.jwt() ->> 'sub' = clerk_id);
 
 -- Policy: Users can insert their own clients
 CREATE POLICY "Users can insert own clients"
-    ON clients
+   ON client
     FOR INSERT
-    WITH CHECK (auth.jwt() ->> 'sub' = user_id);
+   WITH CHECK (auth.jwt() ->> 'sub' = clerk_id);
 
 -- Policy: Users can update their own clients
 CREATE POLICY "Users can update own clients"
-    ON clients
+   ON client
     FOR UPDATE
-    USING (auth.jwt() ->> 'sub' = user_id);
+   USING (auth.jwt() ->> 'sub' = clerk_id);
 
 -- Policy: Users can delete their own clients
 CREATE POLICY "Users can delete own clients"
-    ON clients
+   ON client
     FOR DELETE
-    USING (auth.jwt() ->> 'sub' = user_id);
+   USING (auth.jwt() ->> 'sub' = clerk_id);
 ```
 
 **Key Point:** `auth.jwt() ->> 'sub'` extracts the Clerk user ID from the JWT token.
@@ -109,7 +111,7 @@ function MyComponent() {
     const fetchData = async () => {
         // Clerk JWT is automatically included!
         const { data, error } = await supabase
-            .from('clients')
+            .from('client')
             .select('*');
             
         if (error) console.error(error);
@@ -139,7 +141,7 @@ function MyComponent() {
         
         // Now make your query
         const { data, error } = await supabase
-            .from('clients')
+            .from('client')
             .select('*');
             
         return data;
@@ -164,7 +166,7 @@ The `SupabaseAuthSync` component in `app/_layout.tsx` automatically syncs Clerk 
 
 - ✅ **Always enable RLS** on your Supabase tables
 - ✅ **Use `auth.jwt() ->> 'sub'`** to get the Clerk user ID in RLS policies
-- ✅ **Store Clerk user ID** in your tables as `user_id TEXT` (not UUID)
+- ✅ **Store Clerk user ID** in your tables as `clerk_id TEXT` (not UUID)
 - ⚠️ **Never expose your Supabase service role key** - only use anon key in the app
 - ⚠️ **Test your RLS policies** to ensure users can't access others' data
 
@@ -176,11 +178,12 @@ The `SupabaseAuthSync` component in `app/_layout.tsx` automatically syncs Clerk 
 
 ### "Row level security violation" errors
 - Verify your RLS policies are correct
-- Check that `auth.jwt() ->> 'sub'` matches your `user_id` column
+- Check that `auth.jwt() ->> 'sub'` matches your `clerk_id` column
 - Ensure you're signed in with Clerk before making Supabase queries
 
 ### No data returned
-- Check that your `user_id` column contains the Clerk user ID
+
+- Check that your `clerk_id` column contains the Clerk user ID
 - Verify RLS policies with `SELECT` permission exist
 - Test with RLS temporarily disabled to isolate the issue
 
@@ -195,9 +198,9 @@ function CreateClient() {
     
     const createClient = async (name: string, email: string) => {
         const { data, error } = await supabase
-            .from('clients')
+            .from('client')
             .insert({
-                user_id: userId, // Clerk user ID
+                clerk_id: userId, // Clerk user ID
                 name,
                 email,
             })

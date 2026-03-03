@@ -14,10 +14,11 @@ export type Database = {
   }
   public: {
     Tables: {
-      clients: {
+        client: {
         Row: {
           alt_email: string | null
           city: string | null
+            clerk_id: string
           created_at: string | null
           email: string | null
           first_name: string
@@ -28,12 +29,12 @@ export type Database = {
           second_street: string | null
           state: string | null
           updated_at: string | null
-          user_id: string
           zip: string | null
         }
         Insert: {
           alt_email?: string | null
           city?: string | null
+            clerk_id: string
           created_at?: string | null
           email?: string | null
           first_name: string
@@ -44,12 +45,12 @@ export type Database = {
           second_street?: string | null
           state?: string | null
           updated_at?: string | null
-          user_id: string
           zip?: string | null
         }
         Update: {
           alt_email?: string | null
           city?: string | null
+            clerk_id?: string
           created_at?: string | null
           email?: string | null
           first_name?: string
@@ -60,9 +61,95 @@ export type Database = {
           second_street?: string | null
           state?: string | null
           updated_at?: string | null
-          user_id?: string
           zip?: string | null
         }
+            Relationships: []
+        }
+        job_type: {
+            Row: {
+                clerk_id: string
+                created_at: string | null
+                default_price: number
+                id: string
+                name: string
+                updated_at: string | null
+            }
+            Insert: {
+                clerk_id: string
+                created_at?: string | null
+                default_price: number
+                id?: string
+                name: string
+                updated_at?: string | null
+            }
+            Update: {
+                clerk_id?: string
+                created_at?: string | null
+                default_price?: number
+                id?: string
+                name?: string
+                updated_at?: string | null
+            }
+            Relationships: []
+        }
+        client_job_type: {
+            Row: {
+                id: string
+                client_id: string
+                job_type_id: string
+                price: string
+                created_at: string | null
+                updated_at: string | null
+            }
+            Insert: {
+                id?: string
+                client_id: string
+                job_type_id: string
+                price: string
+                created_at?: string | null
+                updated_at?: string | null
+            }
+            Update: {
+                id?: string
+                client_id?: string
+                job_type_id?: string
+                price?: string
+                created_at?: string | null
+                updated_at?: string | null
+            }
+            Relationships: []
+        }
+        user: {
+            Row: {
+                clerk_id: string
+                created_at: string | null
+                email: string
+                first_name: string | null
+                id: string
+                last_name: string | null
+                phone: string | null
+                updated_at: string | null
+            }
+            Insert: {
+                clerk_id: string
+                created_at?: string | null
+                email: string
+                first_name?: string | null
+                id?: string
+                last_name?: string | null
+                phone?: string | null
+                updated_at?: string | null
+            }
+            Update: {
+                clerk_id?: string
+                created_at?: string | null
+                email?: string
+                first_name?: string | null
+                id?: string
+                last_name?: string | null
+                phone?: string | null
+                updated_at?: string | null
+            }
         Relationships: []
       }
     }
@@ -70,7 +157,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+        clerk_user_id: { Args: never; Returns: string }
     }
     Enums: {
       [_ in never]: never

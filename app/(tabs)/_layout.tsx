@@ -48,6 +48,13 @@ export default function AppLayout() {
                         tabBarIcon: ({color}) => <Ionicons name="people" size={24} color={color}/>,
                     }}
                 />
+                <Tabs.Screen
+                    name="profile"
+                    options={{
+                        title: 'Profile',
+                        tabBarIcon: ({color}) => <Ionicons name="person-circle-outline" size={24} color={color}/>,
+                    }}
+                />
             </Tabs>
         </SafeAreaView>
     );

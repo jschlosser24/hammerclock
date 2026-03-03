@@ -1,4 +1,3 @@
-// app/(auth)/sign-up.tsx
 import {useSignUp} from '@clerk/clerk-expo';
 import {Link, useRouter} from 'expo-router';
 import * as React from 'react';
@@ -55,11 +54,12 @@ export default function SignUpScreen() {
             const signUpAttempt = await signUp.attemptEmailAddressVerification({code});
 
             if (signUpAttempt.status === 'complete') {
+                // Set the active session and navigate to dashboard
+                // User creation will be handled by the dashboard component
                 await setActive({
                     session: signUpAttempt.createdSessionId,
                     navigate: async ({session}) => {
                         if (session?.currentTask) {
-                            console.log(session?.currentTask);
                             return;
                         }
                         router.replace('/(tabs)/dashboard');

@@ -24,7 +24,7 @@ function MyComponent() {
     const createItem = async () => {
         const { data, error } = await supabase
             .from('my_table')
-            .insert({ user_id: userId, name: 'Example' })
+            .insert({ clerk_id: userId, name: 'Example' })
             .select()
             .single();
     };
@@ -59,9 +59,9 @@ function MyComponent() {
 ### 1. Create a Table
 
 ```sql
-CREATE TABLE clients (
+CREATE TABLE client (
      id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-     user_id TEXT NOT NULL, -- Clerk user ID
+     clerk_id TEXT NOT NULL, -- Clerk user ID
      first_name TEXT NOT NULL,
      last_name TEXT NOT NULL,
      first_street TEXT,
@@ -81,7 +81,8 @@ CREATE TABLE clients (
 ### 2. Enable RLS
 
 ```sql
-ALTER TABLE clients ENABLE ROW LEVEL SECURITY;
+ALTER TABLE client
+    ENABLE ROW LEVEL SECURITY;
 ```
 
 ### 3. Create Policies
@@ -89,23 +90,23 @@ ALTER TABLE clients ENABLE ROW LEVEL SECURITY;
 ```sql
 -- SELECT policy
 CREATE POLICY "Users view own clients"
-    ON clients FOR SELECT
-    USING (auth.jwt() ->> 'sub' = user_id);
+    ON client FOR SELECT
+    USING (auth.jwt() ->> 'sub' = clerk_id);
 
 -- INSERT policy
 CREATE POLICY "Users create own clients"
-    ON clients FOR INSERT
-    WITH CHECK (auth.jwt() ->> 'sub' = user_id);
+    ON client FOR INSERT
+    WITH CHECK (auth.jwt() ->> 'sub' = clerk_id);
 
 -- UPDATE policy
 CREATE POLICY "Users update own clients"
-    ON clients FOR UPDATE
-    USING (auth.jwt() ->> 'sub' = user_id);
+    ON client FOR UPDATE
+    USING (auth.jwt() ->> 'sub' = clerk_id);
 
 -- DELETE policy
 CREATE POLICY "Users delete own clients"
-    ON clients FOR DELETE
-    USING (auth.jwt() ->> 'sub' = user_id);
+    ON client FOR DELETE
+    USING (auth.jwt() ->> 'sub' = clerk_id);
 ```
 
 ### 4. Configure Clerk JWT Template

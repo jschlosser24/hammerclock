@@ -1,17 +1,18 @@
-import {ActivityIndicator, Pressable, Text, View} from 'react-native';
+import {ActivityIndicator, Pressable, Text, View, ScrollView} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter, useFocusEffect} from 'expo-router';
-import {useSupabaseClient} from "@/lib/useSupabaseClient";
 import {useEffect, useState, useCallback} from "react";
 import {Database} from '@/lib/database.types';
 import {DataTable} from "@/components/utils/DataTable";
-import Entypo from '@expo/vector-icons/Entypo';
+import {Ionicons} from '@expo/vector-icons';
 import {useColorScheme} from "@/components/useColorScheme";
 import ConfirmationDialog from '@/components/utils/ConfirmationDialog';
 import NewClientModal from '@/components/client/NewClientModal';
 import {ColumnSort, ColumnDef} from '@tanstack/react-table';
+import {useClient} from '@/hooks/useClient';
+import {Footer} from '@/components/Footer';
 
-type Client = Database['public']['Tables']['clients']['Row'];
+type Client = Database['public']['Tables']['client']['Row'];
 
 const INITIAL_SORT: ColumnSort[] = [
     {
@@ -24,10 +25,7 @@ export default function Clients() {
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
     const router = useRouter();
-    const supabase = useSupabaseClient();
-    const [data, setData] = useState<Client[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const {data, loading, error, fetchData, deleteClient, isReady} = useClient();
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
     const [showConfirm, setShowConfirm] = useState(false);
     const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
@@ -59,17 +57,8 @@ export default function Clients() {
 
     const handleDelete = async (id: string) => {
         try {
-            const { error } = await supabase
-                .from('clients')
-                .delete()
-                .eq('id', id);
-
-            if (error) throw error;
-
-            // Refresh the data after successful deletion
-            await fetchData();
+            await deleteClient(id);
         } catch (err: any) {
-            console.error('Error deleting client:', err);
             alert(err.message);
         }
     }
@@ -121,7 +110,7 @@ export default function Clients() {
                                 setOpenMenuId(isOpen ? null : row.original.id);
                             }}
                         >
-                            <Entypo  name="dots-three-vertical" size={24} color={isDark ? '#f1f5f9' : '#0f172a'} />
+                            <Ionicons name="ellipsis-vertical" size={24} color={isDark ? '#f1f5f9' : '#0f172a'}/>
                         </button>
                         {isOpen && (
                             <div
@@ -162,28 +151,6 @@ export default function Clients() {
         },
     ];
 
-    const fetchData = async () => {
-        try {
-            setLoading(true);
-
-            const {data, error} = await supabase
-                .from('clients')
-                .select('*');
-
-            if (error) throw error;
-
-            setData(data || []);
-        } catch (err: any) {
-            console.error('Error fetching data:', err);
-            setError(err.message);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        fetchData();
-    }, [supabase]);
 
     if (loading) {
         return (
@@ -231,25 +198,29 @@ export default function Clients() {
                 cancelText="Cancel"
                 variant="destructive"
             />
-            <View className="flex-1">
-                <View className="flex-row items-center justify-between px-4 py-3">
-                    <Text className="text-xl font-bold mb-4 text-foreground dark:text-foreground-dark">Clients</Text>
-                    <Pressable
-                        className="w-32 h-8 rounded-full bg-primary items-center justify-center"
-                        onPress={() => setShowNewClientModal(true)}
-                    >
-                        <Text className="text-foreground dark:text-foreground-dark font-semibold text-center">
-                            + New Client
-                        </Text>
-                    </Pressable>
+            <ScrollView className="flex-1" contentContainerStyle={{flexGrow: 1}}>
+                <View className="flex-1">
+                    <View className="flex-row items-center justify-between px-4 py-3">
+                        <Text
+                            className="text-xl font-bold mb-4 text-foreground dark:text-foreground-dark">Clients</Text>
+                        <Pressable
+                            className="w-32 h-8 rounded-full bg-primary items-center justify-center"
+                            onPress={() => setShowNewClientModal(true)}
+                        >
+                            <Text className="text-foreground dark:text-foreground-dark font-semibold text-center">
+                                New Client
+                            </Text>
+                        </Pressable>
+                    </View>
+                    <DataTable
+                        columns={columns}
+                        data={data}
+                        sorting={sortingState}
+                        onSortingChange={setSortingState}
+                    />
                 </View>
-                <DataTable
-                    columns={columns}
-                    data={data}
-                    sorting={sortingState}
-                    onSortingChange={setSortingState}
-                />
-            </View>
+            </ScrollView>
+            <Footer/>
         </SafeAreaView>
     );
 }

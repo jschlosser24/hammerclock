@@ -1,87 +1,121 @@
-import {Pressable, Text, View, TextInput, ActivityIndicator} from 'react-native';
+import {Pressable, Text, View, TextInput, ActivityIndicator, ScrollView} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter, useLocalSearchParams} from 'expo-router';
 import {useEffect, useState} from 'react';
-import {useSupabaseClient} from '@/lib/useSupabaseClient';
-import { Database } from '@/lib/database.types';
+import {useClient} from '@/hooks/useClient';
+import {useJobType, type JobType} from '@/hooks/useJobType';
+import {useClientJobType} from '@/hooks/useClientJobType';
+import {Footer} from "@/components/Footer";
+import {Database} from '@/lib/database.types';
+import {Ionicons} from '@expo/vector-icons';
 
-type Client = Database['public']['Tables']['clients']['Row'];
-type ClientUpdate = Database['public']['Tables']['clients']['Update'];
+type Client = Database['public']['Tables']['client']['Row'];
 
 export default function Id() {
     const router = useRouter();
     const { id } = useLocalSearchParams<{ id: string }>();
-    const supabase = useSupabaseClient();
-    const [loading, setLoading] = useState(true);
+    const {client, loading, error, fetchClientById, updateClient, deleteClient, isReady} = useClient();
+    const {jobTypes, loading: jobTypesLoading} = useJobType();
+    const {overrides, fetchOverrides, upsertOverride, deleteOverride} = useClientJobType();
     const [saving, setSaving] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [formData, setFormData] = useState<Client | null>(null);
+    const [formData, setFormData] = useState<Partial<Client> | null>(null);
+    const [editingOverrideId, setEditingOverrideId] = useState<string | null>(null);
+    const [editingPrices, setEditingPrices] = useState<{ [jobTypeId: string]: string }>({});
 
     useEffect(() => {
-        if (!id) {
-            setError('No client ID provided');
-            setLoading(false);
+        // Wait for Supabase client to be ready before fetching
+        if (!id || !isReady) {
             return;
         }
+        fetchClientById(id);
+        fetchOverrides(id);
+    }, [id, isReady, fetchClientById, fetchOverrides]);
 
-        async function fetchData() {
-            try {
-                setLoading(true);
-
-                const { data, error } = await supabase
-                    .from('clients')
-                    .select('*')
-                    .eq('id', id);
-
-                if (error) throw error;
-
-                setFormData(data[0]);
-            } catch (err: any) {
-                console.error('Error fetching data:', err);
-                setError(err.message);
-            } finally {
-                setLoading(false);
-            }
+    // Update formData when client changes
+    useEffect(() => {
+        if (client) {
+            setFormData(client);
         }
+    }, [client]);
 
-        fetchData();
-    }, [id, supabase]);
+    // Initialize editing prices with current overrides
+    useEffect(() => {
+        const priceMap: { [jobTypeId: string]: string } = {};
+        overrides.forEach((override) => {
+            priceMap[override.job_type_id] = override.price;
+        });
+        setEditingPrices(priceMap);
+    }, [overrides]);
 
     const handleSave = async () => {
-        if (!formData) {
+        if (!client) {
             alert('No client data to save');
             return;
         }
 
-        if (!formData.first_name || !formData.last_name) {
+        if (!client.first_name || !client.last_name) {
             alert('First name and last name are required');
             return;
         }
 
         try {
             setSaving(true);
-            const updateData: ClientUpdate = {
-                first_name: formData.first_name,
-                last_name: formData.last_name,
-                email: formData.email,
-                phone: formData.phone,
-                city: formData.city,
-                state: formData.state,
-                zip: formData.zip,
-                first_street: formData.first_street,
-                second_street: formData.second_street,
-                alt_email: formData.alt_email,
+            await updateClient(id!, {
+                first_name: client.first_name,
+                last_name: client.last_name,
+                email: client.email,
+                phone: client.phone,
+                city: client.city,
+                state: client.state,
+                zip: client.zip,
+                first_street: client.first_street,
+                second_street: client.second_street,
+                alt_email: client.alt_email,
                 updated_at: new Date().toISOString(),
-            };
-
-            const { error } = await supabase
-                .from('clients')
-                .update(updateData)
-                .eq('id', id);
-
-            if (error) throw error;
+            });
+            alert('Client updated successfully!');
         } catch (err: any) {
             console.error('Error saving client:', err);
+            alert(`Error: ${err.message}`);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleSaveOverride = async (jobTypeId: string) => {
+        try {
+            if (!id) {
+                alert('Client ID is missing');
+                return;
+            }
+            setSaving(true);
+            const price = editingPrices[jobTypeId];
+            if (!price || isNaN(parseFloat(price))) {
+                alert('Please enter a valid price');
+                return;
+            }
+            await upsertOverride(id, jobTypeId, price);
+            setEditingOverrideId(null);
+            alert('Job type price override saved!');
+        } catch (err: any) {
+            console.error('Error saving override:', err);
+            alert(`Error: ${err.message}`);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleDeleteOverride = async (overrideId: string) => {
+        if (!confirm('Are you sure you want to delete this price override?')) {
+            return;
+        }
+
+        try {
+            setSaving(true);
+            await deleteOverride(overrideId);
+            alert('Price override deleted!');
+        } catch (err: any) {
+            console.error('Error deleting override:', err);
             alert(`Error: ${err.message}`);
         } finally {
             setSaving(false);
@@ -95,13 +129,7 @@ export default function Id() {
 
         try {
             setSaving(true);
-            const { error } = await supabase
-                .from('clients')
-                .delete()
-                .eq('id', id);
-
-            if (error) throw error;
-
+            await deleteClient(id!);
             router.push('/(tabs)/clients');
         } catch (err: any) {
             console.error('Error deleting client:', err);
@@ -109,6 +137,29 @@ export default function Id() {
         } finally {
             setSaving(false);
         }
+    };
+
+    const handlePriceChange = (jobTypeId: string, text: string) => {
+        // Remove any non-numeric characters except decimal point
+        let cleaned = text.replace(/[^0-9.]/g, '');
+
+        // Only allow one decimal point
+        const parts = cleaned.split('.');
+        if (parts.length > 2) {
+            cleaned = parts[0] + '.' + parts.slice(1).join('');
+        }
+
+        // Limit to 2 decimal places
+        if (parts.length === 2 && parts[1].length > 2) {
+            cleaned = parts[0] + '.' + parts[1].substring(0, 2);
+        }
+
+        // Don't allow starting with multiple zeros unless followed by decimal
+        if (cleaned.length > 1 && cleaned[0] === '0' && cleaned[1] !== '.') {
+            cleaned = cleaned.substring(1);
+        }
+
+        setEditingPrices({...editingPrices, [jobTypeId]: cleaned});
     };
 
     if (loading) {
@@ -131,7 +182,7 @@ export default function Id() {
         );
     }
 
-    if (!formData) {
+    if (!client) {
         return (
             <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={['top']}>
                 <View className="flex-1 items-center justify-center p-4">
@@ -141,14 +192,24 @@ export default function Id() {
         );
     }
 
+
     return (
         <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={['top', 'bottom']}>
             <View className="flex-1">
                 {/* Header */}
                 <View className="px-6 py-4 bg-primary/10 dark:bg-primary/20 border-b border-border dark:border-border-dark flex-row items-center justify-between">
-                    <Text className="text-2xl font-bold text-foreground dark:text-foreground-dark">
-                        Edit Client
-                    </Text>
+                    <View className="flex-row items-center gap-3">
+                        <Pressable
+                            onPress={() => router.push('/(tabs)/clients')}
+                            className="px-3 py-2 rounded-lg bg-muted/20 active:opacity-80"
+                            disabled={saving || loading}
+                        >
+                            <Text className="text-foreground dark:text-foreground-dark font-semibold">Back</Text>
+                        </Pressable>
+                        <Text className="text-2xl font-bold text-foreground dark:text-foreground-dark">
+                            Edit Client
+                        </Text>
+                    </View>
                     <View className="flex-row gap-2">
                         <Pressable
                             onPress={handleDelete}
@@ -160,207 +221,358 @@ export default function Id() {
                     </View>
                 </View>
 
-                {/* Form Content */}
-                <View className="flex-1 px-6 py-6">
-                        {/* Name Row */}
-                        <View className="flex-row gap-2 mb-4">
+                {/* Two-Column Content */}
+                <ScrollView className="flex-1" contentContainerStyle={{flexGrow: 1}}>
+                    <View className="flex-row flex-1">
+                        {/* Left Column: Client Info */}
+                        <View className="flex-1 px-6 py-6 border-r border-border dark:border-border-dark flex-col">
+                            <Text className="text-xl font-bold text-foreground dark:text-foreground-dark mb-6">
+                                Client Information
+                            </Text>
+
+                            {/* Form Fields Container */}
                             <View className="flex-1">
-                                <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
-                                    First Name
-                                </Text>
-                                <TextInput
-                                    placeholder="First Name"
-                                    placeholderTextColor="#9ca3af"
-                                    className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
-                                    value={formData.first_name}
-                                    onChangeText={(text) =>
-                                        setFormData({...formData, first_name: text})
-                                    }
-                                    editable={!saving && !loading}
-                                />
+                                {/* Name Row */}
+                                <View className="flex-row gap-2 mb-4">
+                                    <View className="flex-1">
+                                        <Text
+                                            className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                            First Name
+                                        </Text>
+                                        <TextInput
+                                            placeholder="First Name"
+                                            placeholderTextColor="#9ca3af"
+                                            className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
+                                            value={formData?.first_name || ''}
+                                            onChangeText={(text) =>
+                                                setFormData({...formData, first_name: text})
+                                            }
+                                            editable={!saving && !loading}
+                                        />
+                                    </View>
+                                    <View className="flex-1">
+                                        <Text
+                                            className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                            Last Name
+                                        </Text>
+                                        <TextInput
+                                            placeholder="Last Name"
+                                            placeholderTextColor="#9ca3af"
+                                            className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
+                                            value={formData?.last_name || ''}
+                                            onChangeText={(text) =>
+                                                setFormData({...formData, last_name: text})
+                                            }
+                                            editable={!saving && !loading}
+                                        />
+                                    </View>
+                                </View>
+
+                                {/* Email Row */}
+                                <View className="flex-row gap-2 mb-4">
+                                    <View className="flex-1">
+                                        <Text
+                                            className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                            Email
+                                        </Text>
+                                        <TextInput
+                                            placeholder="Email"
+                                            placeholderTextColor="#9ca3af"
+                                            keyboardType="email-address"
+                                            className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
+                                            value={formData?.email || ''}
+                                            onChangeText={(text) =>
+                                                setFormData({...formData, email: text})
+                                            }
+                                            editable={!saving && !loading}
+                                        />
+                                    </View>
+                                    <View className="flex-1">
+                                        <Text
+                                            className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                            Alt Email
+                                        </Text>
+                                        <TextInput
+                                            placeholder="Alt Email"
+                                            placeholderTextColor="#9ca3af"
+                                            keyboardType="email-address"
+                                            className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
+                                            value={formData?.alt_email || ''}
+                                            onChangeText={(text) =>
+                                                setFormData({...formData, alt_email: text})
+                                            }
+                                            editable={!saving && !loading}
+                                        />
+                                    </View>
+                                </View>
+
+                                {/* Phone */}
+                                <View className="flex-row gap-2 mb-4">
+                                    <View className="flex-1">
+                                        <Text
+                                            className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                            Phone
+                                        </Text>
+                                        <TextInput
+                                            placeholder="Phone"
+                                            placeholderTextColor="#9ca3af"
+                                            keyboardType="phone-pad"
+                                            className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
+                                            value={formData?.phone || ''}
+                                            onChangeText={(text) =>
+                                                setFormData({...formData, phone: text})
+                                            }
+                                            editable={!saving && !loading}
+                                        />
+                                    </View>
+                                    <View className="flex-1"></View>
+                                </View>
+
+                                {/*First Street/Second Street Row*/}
+                                <View className="flex-row gap-2 mb-4">
+                                    <View className="flex-1">
+                                        <Text
+                                            className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                            First Street
+                                        </Text>
+                                        <TextInput
+                                            placeholder="First Street"
+                                            placeholderTextColor="#9ca3af"
+                                            className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
+                                            value={formData?.first_street || ''}
+                                            onChangeText={(text) =>
+                                                setFormData({...formData, first_street: text})
+                                            }
+                                            editable={!saving && !loading}
+                                        />
+                                    </View>
+                                    <View className="flex-1">
+                                        <Text
+                                            className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                            Second Street
+                                        </Text>
+                                        <TextInput
+                                            placeholder="Second Street"
+                                            placeholderTextColor="#9ca3af"
+                                            className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
+                                            value={formData?.second_street || ''}
+                                            onChangeText={(text) =>
+                                                setFormData({...formData, second_street: text})
+                                            }
+                                            editable={!saving && !loading}
+                                        />
+                                    </View>
+                                </View>
+
+                                {/* City/State/Zip Row */}
+                                <View className="flex-row gap-2">
+                                    <View className="flex-2">
+                                        <Text
+                                            className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                            City
+                                        </Text>
+                                        <TextInput
+                                            placeholder="City"
+                                            placeholderTextColor="#9ca3af"
+                                            className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
+                                            value={formData?.city || ''}
+                                            onChangeText={(text) =>
+                                                setFormData({...formData, city: text})
+                                            }
+                                            editable={!saving && !loading}
+                                        />
+                                    </View>
+                                    <View className="flex-1">
+                                        <Text
+                                            className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                            State
+                                        </Text>
+                                        <TextInput
+                                            placeholder="State"
+                                            placeholderTextColor="#9ca3af"
+                                            maxLength={2}
+                                            className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
+                                            value={formData?.state || ''}
+                                            onChangeText={(text) =>
+                                                setFormData({...formData, state: text.toUpperCase()})
+                                            }
+                                            editable={!saving && !loading}
+                                        />
+                                    </View>
+                                    <View className="flex-1">
+                                        <Text
+                                            className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                            Zip
+                                        </Text>
+                                        <TextInput
+                                            placeholder="Zip"
+                                            placeholderTextColor="#9ca3af"
+                                            keyboardType="number-pad"
+                                            className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
+                                            value={formData?.zip || ''}
+                                            onChangeText={(text) =>
+                                                setFormData({...formData, zip: text})
+                                            }
+                                            editable={!saving && !loading}
+                                        />
+                                    </View>
+                                </View>
                             </View>
-                            <View className="flex-1">
-                                <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
-                                    Last Name
-                                </Text>
-                                <TextInput
-                                    placeholder="Last Name"
-                                    placeholderTextColor="#9ca3af"
-                                    className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
-                                    value={formData.last_name}
-                                    onChangeText={(text) =>
-                                        setFormData({...formData, last_name: text})
-                                    }
-                                    editable={!saving && !loading}
-                                />
+
+                            {/* Save Button */}
+                            <View className="gap-3 mt-6 pt-6">
+                                <Pressable
+                                    onPress={handleSave}
+                                    className="py-3 rounded-lg bg-primary active:opacity-90"
+                                    disabled={saving || loading}
+                                >
+                                    <Text className="text-center font-semibold text-white">
+                                        {saving ? 'Saving...' : 'Save Changes'}
+                                    </Text>
+                                </Pressable>
                             </View>
                         </View>
 
-                        {/* Email Row */}
-                        <View className="flex-row gap-2 mb-4">
-                            <View className="flex-1">
-                                <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
-                                    Email
-                                </Text>
-                                <TextInput
-                                    placeholder="Email"
-                                    placeholderTextColor="#9ca3af"
-                                    keyboardType="email-address"
-                                    className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
-                                    value={formData.email || ''}
-                                    onChangeText={(text) =>
-                                        setFormData({...formData, email: text})
-                                    }
-                                    editable={!saving && !loading}
-                                />
-                            </View>
-                            <View className="flex-1">
-                                <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
-                                    Alt Email
-                                </Text>
-                                <TextInput
-                                    placeholder="Alt Email"
-                                    placeholderTextColor="#9ca3af"
-                                    keyboardType="email-address"
-                                    className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
-                                    value={formData.alt_email || ''}
-                                    onChangeText={(text) =>
-                                        setFormData({...formData, alt_email: text})
-                                    }
-                                    editable={!saving && !loading}
-                                />
-                            </View>
-                        </View>
+                        {/* Right Column: Job Type Overrides */}
+                        <View className="flex-1 px-6 py-6">
+                            <Text className="text-xl font-bold text-foreground dark:text-foreground-dark mb-6">
+                                Job Type Pricing Overrides
+                            </Text>
 
-                        {/* Phone */}
-                        <View className="flex-row gap-2 mb-4">
-                            <View className="flex-1">
-                                <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
-                                    Phone
-                                </Text>
-                                <TextInput
-                                    placeholder="Phone"
-                                    placeholderTextColor="#9ca3af"
-                                    keyboardType="phone-pad"
-                                    className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
-                                    value={formData.phone || ''}
-                                    onChangeText={(text) =>
-                                        setFormData({...formData, phone: text})
-                                    }
-                                    editable={!saving && !loading}
-                                />
-                            </View>
-                            <View className="flex-1"></View>
-                        </View>
+                            {jobTypesLoading ? (
+                                <View className="py-8 items-center">
+                                    <ActivityIndicator size="small"/>
+                                </View>
+                            ) : jobTypes.length === 0 ? (
+                                <View className="py-8 items-center">
+                                    <Text className="text-muted-foreground dark:text-muted-foreground-dark text-sm">
+                                        No job types available
+                                    </Text>
+                                </View>
+                            ) : (
+                                <View className="gap-3">
+                                    {jobTypes.map((jobType) => {
+                                        const override = overrides.find((o) => o.job_type_id === jobType.id);
+                                        const isEditing = editingOverrideId === jobType.id;
+                                        const currentPrice = editingPrices[jobType.id] || override?.price || '';
+                                        const defaultPrice = (typeof jobType.default_price === 'string'
+                                            ? parseFloat(jobType.default_price)
+                                            : jobType.default_price).toFixed(2);
 
-                        {/*First Street/Second Street Row*/}
-                        <View className="flex-row gap-2 mb-4">
-                            <View className="flex-1">
-                                <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
-                                    First Street
-                                </Text>
-                                <TextInput
-                                    placeholder="First Street"
-                                    placeholderTextColor="#9ca3af"
-                                    className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
-                                    value={formData.first_street || ''}
-                                    onChangeText={(text) =>
-                                        setFormData({...formData, first_street: text})
-                                    }
-                                    editable={!saving && !loading}
-                                />
-                            </View>
-                            <View className="flex-1">
-                                <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
-                                    Second Street
-                                </Text>
-                                <TextInput
-                                    placeholder="Second Street"
-                                    placeholderTextColor="#9ca3af"
-                                    className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
-                                    value={formData.second_street || ''}
-                                    onChangeText={(text) =>
-                                        setFormData({...formData, second_street: text})
-                                    }
-                                    editable={!saving && !loading}
-                                />
-                            </View>
-                        </View>
+                                        return (
+                                            <View
+                                                key={jobType.id}
+                                                className="p-4 bg-card dark:bg-card-dark rounded-lg border border-border dark:border-border-dark"
+                                            >
+                                                <View className="flex-row items-center justify-between mb-2">
+                                                    <Text
+                                                        className="text-foreground dark:text-foreground-dark font-semibold">
+                                                        {jobType.name}
+                                                    </Text>
+                                                    {override && (
+                                                        <Text className="text-xs text-blue-500 font-semibold">
+                                                            Custom
+                                                        </Text>
+                                                    )}
+                                                </View>
 
-                        {/* City/State/Zip Row */}
-                        <View className="flex-row gap-2">
-                            <View className="flex-2">
-                                <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
-                                    City
-                                </Text>
-                                <TextInput
-                                    placeholder="City"
-                                    placeholderTextColor="#9ca3af"
-                                    className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
-                                    value={formData.city || ''}
-                                    onChangeText={(text) =>
-                                        setFormData({...formData, city: text})
-                                    }
-                                    editable={!saving && !loading}
-                                />
-                            </View>
-                            <View className="flex-1">
-                                <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
-                                    State
-                                </Text>
-                                <TextInput
-                                    placeholder="State"
-                                    placeholderTextColor="#9ca3af"
-                                    maxLength={2}
-                                    className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
-                                    value={formData.state || ''}
-                                    onChangeText={(text) =>
-                                        setFormData({...formData, state: text.toUpperCase()})
-                                    }
-                                    editable={!saving && !loading}
-                                />
-                            </View>
-                            <View className="flex-1">
-                                <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-1">
-                                    Zip
-                                </Text>
-                                <TextInput
-                                    placeholder="Zip"
-                                    placeholderTextColor="#9ca3af"
-                                    keyboardType="number-pad"
-                                    className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
-                                    value={formData.zip || ''}
-                                    onChangeText={(text) =>
-                                        setFormData({...formData, zip: text})
-                                    }
-                                    editable={!saving && !loading}
-                                />
-                            </View>
+                                                <View className="flex-row items-center gap-2 mb-3">
+                                                    <Text
+                                                        className="text-sm text-muted-foreground dark:text-muted-foreground-dark">
+                                                        Default: ${defaultPrice}
+                                                    </Text>
+                                                    {override && (
+                                                        <Text className="text-sm font-semibold text-blue-500">
+                                                            Custom: ${parseFloat(override.price).toFixed(2)}
+                                                        </Text>
+                                                    )}
+                                                </View>
+
+                                                {isEditing ? (
+                                                    <View className="flex-row gap-2">
+                                                        <View className="flex-1">
+                                                            <TextInput
+                                                                placeholder="Enter price"
+                                                                placeholderTextColor="#9ca3af"
+                                                                keyboardType="decimal-pad"
+                                                                className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
+                                                                value={currentPrice}
+                                                                onChangeText={(text) =>
+                                                                    handlePriceChange(jobType.id, text)
+                                                                }
+                                                                editable={!saving}
+                                                            />
+                                                        </View>
+                                                        <Pressable
+                                                            onPress={() => handleSaveOverride(jobType.id)}
+                                                            className={`px-3 py-2 rounded-lg bg-green-500 active:opacity-80 ${saving || !currentPrice.trim() ? 'opacity-50' : ''}`}
+                                                            disabled={saving}
+                                                        >
+                                                            <Ionicons name="checkmark" size={20} color="#f1f5f9"/>
+                                                        </Pressable>
+                                                        <Pressable
+                                                            onPress={() => {
+                                                                setEditingOverrideId(null);
+                                                                setEditingPrices({
+                                                                    ...editingPrices,
+                                                                    [jobType.id]: override?.price || '',
+                                                                });
+                                                            }}
+                                                            className={`px-3 py-2 rounded-lg bg-gray-500/20 active:opacity-80 ${saving || !currentPrice.trim() ? 'opacity-50' : ''}`}
+                                                            disabled={saving}
+                                                        >
+                                                            <Ionicons
+                                                                name="close"
+                                                                size={20}
+                                                                color="#f1f5f9"
+                                                            />
+                                                        </Pressable>
+                                                    </View>
+                                                ) : (
+                                                    <View className="flex-row gap-2">
+                                                        <Pressable
+                                                            onPress={() => {
+                                                                setEditingOverrideId(jobType.id);
+                                                                if (!editingPrices[jobType.id]) {
+                                                                    setEditingPrices({
+                                                                        ...editingPrices,
+                                                                        [jobType.id]: override?.price || '',
+                                                                    });
+                                                                }
+                                                            }}
+                                                            className="flex-1 px-3 py-2 rounded-lg bg-blue-500/20 active:opacity-80"
+                                                            disabled={saving}
+                                                        >
+                                                            <Text className="text-center text-blue-500 font-semibold">
+                                                                {override ? 'Edit' : 'Add Override'}
+                                                            </Text>
+                                                        </Pressable>
+                                                        {override && (
+                                                            <Pressable
+                                                                onPress={() =>
+                                                                    handleDeleteOverride(override.id)
+                                                                }
+                                                                className="flex-1 px-3 py-2 rounded-lg bg-gray-500/20 active:opacity-80"
+                                                                disabled={saving}
+                                                            >
+                                                                <Text
+                                                                    className="text-center text-foreground dark:text-muted-foreground-dark font-semibold">
+                                                                    Reset to Default
+                                                                </Text>
+                                                            </Pressable>
+                                                        )}
+                                                    </View>
+                                                )}
+                                            </View>
+                                        );
+                                    })}
+                                </View>
+                            )}
                         </View>
                     </View>
-
-                    {/* Footer Buttons */}
-                    <View className="flex-row gap-3 px-6 py-4 border-t border-border dark:border-border-dark">
-                        <Pressable
-                            onPress={() => router.push('/(tabs)/clients')}
-                            className="flex-1 py-3 rounded-lg bg-muted/20 active:opacity-80"
-                            disabled={saving || loading}
-                        >
-                            <Text className="text-center font-semibold text-foreground dark:text-foreground-dark">
-                                Cancel
-                            </Text>
-                        </Pressable>
-                        <Pressable
-                            onPress={handleSave}
-                            className="flex-1 py-3 rounded-lg bg-primary active:opacity-90"
-                            disabled={saving || loading}
-                        >
-                            <Text className="text-center font-semibold text-white">
-                                {saving ? 'Saving...' : 'Save Changes'}
-                            </Text>
-                        </Pressable>
-                    </View>
-                </View>
+                </ScrollView>
+            </View>
+            <Footer/>
         </SafeAreaView>
     );
 }

@@ -11,32 +11,54 @@ if (!supabaseUrl || !supabaseAnonKey) {
     throw new Error('Missing Supabase environment variables');
 }
 
+interface UseSupabaseClientReturn {
+    client: SupabaseClient;
+    isReady: boolean;
+}
+
 /**
  * Custom hook that returns a Supabase client authenticated with Clerk's JWT
  * This allows Supabase RLS policies to use Clerk user information
+ * @returns Object with client and isReady flag (isReady is true when JWT token is loaded)
  */
-export function useSupabaseClient(): SupabaseClient {
+export function useSupabaseClient(): UseSupabaseClientReturn {
     const { getToken, userId } = useAuth();
     const [accessToken, setAccessToken] = useState<string | null>(null);
+    const [isReady, setIsReady] = useState(false);
 
     useEffect(() => {
+        let isMounted = true;
+
         const updateToken = async () => {
             if (!userId) {
-                setAccessToken(null);
+                if (isMounted) {
+                    setAccessToken(null);
+                    setIsReady(false);
+                }
                 return;
             }
 
             try {
                 const token = await getToken({ template: 'supabase' });
-                setAccessToken(token ?? null);
+                if (isMounted) {
+                    setAccessToken(token ?? null);
+                    setIsReady(true);
+                }
             } catch (error) {
                 console.error('Error getting Clerk token:', error);
-                setAccessToken(null);
+                if (isMounted) {
+                    setAccessToken(null);
+                    setIsReady(false);
+                }
             }
         };
 
         updateToken();
-    }, [userId]);
+
+        return () => {
+            isMounted = false;
+        };
+    }, [userId, getToken]);
 
     const client = useMemo(() => {
         return createClient<Database>(supabaseUrl, supabaseAnonKey, {
@@ -51,7 +73,7 @@ export function useSupabaseClient(): SupabaseClient {
         });
     }, [accessToken]);
 
-    return client;
+    return {client, isReady};
 }
 
 /**
@@ -74,7 +96,6 @@ export async function getAuthenticatedSupabaseClient(
             },
         });
     } catch (error) {
-        console.error('Error authenticating Supabase client:', error);
         return createClient<Database>(supabaseUrl, supabaseAnonKey, {
             auth: {
                 persistSession: false,

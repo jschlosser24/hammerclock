@@ -45,7 +45,6 @@ export default function SignInScreen() {
                     session: signInAttempt.createdSessionId,
                     navigate: async ({session}) => {
                         if (session?.currentTask) {
-                            console.log(session?.currentTask);
                             return;
                         }
                         router.replace('/(tabs)/dashboard');
@@ -85,7 +84,6 @@ export default function SignInScreen() {
                     session: signInAttempt.createdSessionId,
                     navigate: async ({session}) => {
                         if (session?.currentTask) {
-                            console.log(session?.currentTask);
                             return;
                         }
                         router.replace('/(tabs)/dashboard');

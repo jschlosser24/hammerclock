@@ -1,11 +1,11 @@
 import {Pressable, Text, View, TextInput, Modal} from 'react-native';
 import {useState} from 'react';
-import {useSupabaseClient} from '@/lib/useSupabaseClient';
 import {useAuth} from '@clerk/clerk-expo';
 import { Database } from '@/lib/database.types';
 import { useColorScheme } from '@/components/useColorScheme';
+import {useClient} from '@/hooks/useClient';
 
-type ClientInsert = Database['public']['Tables']['clients']['Insert'];
+type ClientInsert = Database['public']['Tables']['client']['Insert'];
 
 interface NewClientModalProps {
     visible: boolean;
@@ -14,13 +14,13 @@ interface NewClientModalProps {
 }
 
 export default function NewClientModal({ visible, onClose, onSuccess }: NewClientModalProps) {
-    const supabase = useSupabaseClient();
     const { userId } = useAuth();
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
+    const {insertClient, isReady} = useClient();
     const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState<ClientInsert>({
-        user_id: userId || '',
+        clerk_id: userId || '',
         first_name: '',
         last_name: '',
         email: '',
@@ -34,6 +34,11 @@ export default function NewClientModal({ visible, onClose, onSuccess }: NewClien
     });
 
     const handleSave = async () => {
+        if (!isReady) {
+            alert('Please wait for the app to initialize');
+            return;
+        }
+
         if (!formData.first_name || !formData.last_name) {
             alert('First name and last name are required');
             return;
@@ -43,15 +48,11 @@ export default function NewClientModal({ visible, onClose, onSuccess }: NewClien
 
         try {
             setLoading(true);
-            const { error } = await supabase
-                .from('clients')
-                .insert([formData]);
-
-            if (error) throw error;
+            await insertClient(formData);
 
             // Reset form
             setFormData({
-                user_id: userId || '',
+                clerk_id: userId || '',
                 first_name: '',
                 last_name: '',
                 email: '',
@@ -67,7 +68,6 @@ export default function NewClientModal({ visible, onClose, onSuccess }: NewClien
             onSuccess?.();
             onClose();
         } catch (err: any) {
-            console.error('Error saving client:', err);
             alert(err.message);
         } finally {
             setLoading(false);

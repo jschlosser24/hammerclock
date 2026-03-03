@@ -14,7 +14,7 @@ export function SignOutButton() {
       await signOut();
       router.replace('/(auth)/sign-in');
     } catch (error) {
-      console.error('Error signing out:', error);
+      // Silent fail - user will see they're still signed in
     }
   };
 

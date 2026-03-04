@@ -14,6 +14,21 @@ interface NewClientModalProps {
     onSuccess?: () => void;
 }
 
+// Format phone number to (XXX) XXX-XXXX format
+const formatPhoneNumber = (value: string): string => {
+    const cleaned = value.replace(/\D/g, '');
+    if (cleaned.length === 0) return '';
+    if (cleaned.length <= 3) return cleaned;
+    if (cleaned.length <= 6) return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3)}`;
+    return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3, 6)}-${cleaned.slice(6, 10)}`;
+};
+
+// Validate email format
+const isValidEmail = (email: string): boolean => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
+};
+
 export default function NewClientModal({ visible, onClose, onSuccess }: NewClientModalProps) {
     const { userId } = useAuth();
     const colorScheme = useColorScheme();
@@ -43,6 +58,16 @@ export default function NewClientModal({ visible, onClose, onSuccess }: NewClien
 
         if (!formData.first_name || !formData.last_name) {
             showSnackbar('First name and last name are required', 'warning');
+            return;
+        }
+
+        if (formData.email && !isValidEmail(formData.email)) {
+            showSnackbar('Please enter a valid email address', 'warning');
+            return;
+        }
+
+        if (formData.alt_email && !isValidEmail(formData.alt_email)) {
+            showSnackbar('Please enter a valid alternate email address', 'warning');
             return;
         }
 
@@ -191,7 +216,7 @@ export default function NewClientModal({ visible, onClose, onSuccess }: NewClien
                                     className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
                                     value={formData.phone || ''}
                                     onChangeText={(text) =>
-                                        setFormData({...formData, phone: text})
+                                        setFormData({...formData, phone: formatPhoneNumber(text)})
                                     }
                                     editable={!loading}
                                 />

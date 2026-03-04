@@ -245,6 +245,23 @@ export default function Work() {
         }
     };
 
+    const handleQuickComplete = async (logId: string, currentCompletedStatus: boolean) => {
+        try {
+            setSaving(true);
+            await updateWorkLog(logId, {
+                is_completed: !currentCompletedStatus,
+                updated_at: new Date().toISOString(),
+            });
+            await fetchWorkLogs(id!);
+            showSnackbar(!currentCompletedStatus ? 'Work log completed!' : 'Work log marked incomplete!', 'success');
+        } catch (err: any) {
+            console.error('Error updating work log:', err);
+            showSnackbar(`Error: ${err.message}`, 'error');
+        } finally {
+            setSaving(false);
+        }
+    };
+
     const handleDateSelect = (day: any) => {
         setSelectedDate(day.dateString);
     };
@@ -310,66 +327,68 @@ export default function Work() {
                 </View>
 
                 {/* Content */}
-                <ScrollView className="flex-1">
-                    <View className={Platform.OS === 'web' ? 'flex-row' : 'flex-col'}>
-                        {/* Calendar */}
-                        <View className={Platform.OS === 'web' ? 'flex-1 px-4 py-6' : 'w-full px-4 py-6'}>
-                            <Calendar
-                                current={selectedDate}
-                                minDate="2024-01-01"
-                                maxDate="2026-12-31"
-                                onDayPress={handleDateSelect}
-                                markedDates={markedDates}
-                                theme={isDark ? {
-                                    backgroundColor: '#1e293b',
-                                    calendarBackground: '#1e293b',
-                                    textSectionTitleColor: '#f1f5f9',
-                                    textSectionTitleDisabledColor: '#64748b',
-                                    selectedDayBackgroundColor: '#059669',
-                                    selectedDayTextColor: '#ffffff',
-                                    todayTextColor: '#10b981',
-                                    dayTextColor: '#f1f5f9',
-                                    textDisabledColor: '#64748b',
-                                    dotColor: '#10b981',
-                                    selectedDotColor: '#ffffff',
-                                    arrowColor: '#10b981',
-                                    disabledArrowColor: '#64748b',
-                                    monthTextColor: '#f1f5f9',
-                                    indicatorColor: '#10b981',
-                                    textDayFontFamily: 'System',
-                                    textMonthFontFamily: 'System',
-                                    textDayHeaderFontFamily: 'System',
-                                    textDayFontSize: 16,
-                                    textMonthFontSize: 16,
-                                    textDayHeaderFontSize: 13,
-                                } : {
-                                    backgroundColor: '#ffffff',
-                                    calendarBackground: '#ffffff',
-                                    textSectionTitleColor: '#0f172a',
-                                    textSectionTitleDisabledColor: '#d1d5db',
-                                    selectedDayBackgroundColor: '#059669',
-                                    selectedDayTextColor: '#ffffff',
-                                    todayTextColor: '#10b981',
-                                    dayTextColor: '#0f172a',
-                                    textDisabledColor: '#d1d5db',
-                                    dotColor: '#10b981',
-                                    selectedDotColor: '#ffffff',
-                                    arrowColor: '#059669',
-                                    disabledArrowColor: '#d1d5db',
-                                    monthTextColor: '#0f172a',
-                                    indicatorColor: '#059669',
-                                    textDayFontFamily: 'System',
-                                    textMonthFontFamily: 'System',
-                                    textDayHeaderFontFamily: 'System',
-                                    textDayFontSize: 16,
-                                    textMonthFontSize: 16,
-                                    textDayHeaderFontSize: 13,
-                                }}
-                            />
-                        </View>
+                <View className={`flex-1 ${Platform.OS === 'web' ? 'flex-row' : 'flex-col'}`}>
+                    {/* Calendar - Stationary */}
+                    <View className={Platform.OS === 'web' ? 'w-1/3 px-4 py-6 overflow-y-auto' : 'w-full px-4 py-6'}>
+                        <Calendar
+                            current={selectedDate}
+                            minDate="2024-01-01"
+                            maxDate="2026-12-31"
+                            onDayPress={handleDateSelect}
+                            markedDates={markedDates}
+                            theme={isDark ? {
+                                backgroundColor: '#1e293b',
+                                calendarBackground: '#1e293b',
+                                textSectionTitleColor: '#f1f5f9',
+                                textSectionTitleDisabledColor: '#64748b',
+                                selectedDayBackgroundColor: '#059669',
+                                selectedDayTextColor: '#ffffff',
+                                todayTextColor: '#10b981',
+                                dayTextColor: '#f1f5f9',
+                                textDisabledColor: '#64748b',
+                                dotColor: '#10b981',
+                                selectedDotColor: '#ffffff',
+                                arrowColor: '#10b981',
+                                disabledArrowColor: '#64748b',
+                                monthTextColor: '#f1f5f9',
+                                indicatorColor: '#10b981',
+                                textDayFontFamily: 'System',
+                                textMonthFontFamily: 'System',
+                                textDayHeaderFontFamily: 'System',
+                                textDayFontSize: 16,
+                                textMonthFontSize: 16,
+                                textDayHeaderFontSize: 13,
+                            } : {
+                                backgroundColor: '#ffffff',
+                                calendarBackground: '#ffffff',
+                                textSectionTitleColor: '#0f172a',
+                                textSectionTitleDisabledColor: '#d1d5db',
+                                selectedDayBackgroundColor: '#059669',
+                                selectedDayTextColor: '#ffffff',
+                                todayTextColor: '#10b981',
+                                dayTextColor: '#0f172a',
+                                textDisabledColor: '#d1d5db',
+                                dotColor: '#10b981',
+                                selectedDotColor: '#ffffff',
+                                arrowColor: '#059669',
+                                disabledArrowColor: '#d1d5db',
+                                monthTextColor: '#0f172a',
+                                indicatorColor: '#059669',
+                                textDayFontFamily: 'System',
+                                textMonthFontFamily: 'System',
+                                textDayHeaderFontFamily: 'System',
+                                textDayFontSize: 16,
+                                textMonthFontSize: 16,
+                                textDayHeaderFontSize: 13,
+                            }}
+                        />
+                    </View>
 
-                        {/* Selected Date Work Logs */}
-                        <View className={Platform.OS === 'web' ? 'flex-1 px-6 pb-6 py-6' : 'w-full px-6 pb-6'}>
+                    {/* Selected Date Work Logs - Scrollable */}
+                    <View className={Platform.OS === 'web' ? 'w-2/3 flex-col' : 'w-full flex-1'}>
+                        {/* Date Controls - Stationary */}
+                        <View
+                            className={`px-6 py-4 ${isDark ? 'bg-background-dark' : 'bg-background'} border-b ${isDark ? 'border-border-dark' : 'border-border'}`}>
                             <View className="flex-row items-center justify-between mb-4">
                                 <View className="flex-1 flex-row items-center gap-3">
                                     <Pressable
@@ -426,7 +445,10 @@ export default function Work() {
                                     <Text className="text-white font-semibold">Add Work</Text>
                                 </Pressable>
                             </View>
+                        </View>
 
+                        {/* Work Logs List - Scrollable */}
+                        <ScrollView className="flex-1 px-6">
                             {selectedDateLogs.length === 0 ? (
                                 <View className="py-8 items-center">
                                     <Text className="text-muted-foreground dark:text-muted-foreground-dark">
@@ -434,7 +456,7 @@ export default function Work() {
                                     </Text>
                                 </View>
                             ) : (
-                                <View className="gap-3">
+                                <View className="gap-4 py-6">
                                     {selectedDateLogs.map((log) => {
                                         const jobType = jobTypes.find((j) => j.id === log.job_type_id);
                                         const paymentType = getPaymentTypeForJobType(log.job_type_id);
@@ -446,24 +468,27 @@ export default function Work() {
                                                 className="p-4 bg-card dark:bg-card-dark rounded-lg border border-border dark:border-border-dark"
                                             >
                                                 <View className="flex-row items-center justify-between mb-2">
-                                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
-                                                          className="font-semibold">
-                                                        {jobType?.name}
-                                                    </Text>
-                                                    <View className="flex-row gap-2">
+                                                    <View className="flex-row items-center gap-2">
+                                                        {!log.is_completed && (
+                                                            <View className="w-2 h-2 bg-red-500 rounded-full"/>
+                                                        )}
+                                                        <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
+                                                              className="font-semibold">
+                                                            {jobType?.name}
+                                                        </Text>
                                                         {log.is_completed && (
-                                                            <View className="px-2 py-1 bg-green-500/20 rounded">
+                                                            <View className="px-2 py-0.5 bg-green-500/20 rounded">
                                                                 <Text className="text-xs text-green-500 font-semibold">
                                                                     Completed
                                                                 </Text>
                                                             </View>
                                                         )}
-                                                        <Text
-                                                            className={`text-xs font-semibold ${isHourly ? 'text-blue-500' : 'text-green-500'}`}
-                                                        >
-                                                            {isHourly ? '/hour' : 'One-Time'}
-                                                        </Text>
                                                     </View>
+                                                    <Text
+                                                        className={`text-xs font-semibold ${isHourly ? 'text-blue-500' : 'text-green-500'}`}
+                                                    >
+                                                        {isHourly ? 'Hourly' : 'One-Time'}
+                                                    </Text>
                                                 </View>
 
                                                 <View className="flex-row items-center justify-between mb-2">
@@ -485,43 +510,56 @@ export default function Work() {
                                                     </Text>
                                                 )}
 
-                                                {log.notes && (
-                                                    <Text style={{color: isDark ? '#94a3b8' : '#64748b'}}
-                                                          className="text-sm mb-3">
-                                                        Notes: {log.notes}
-                                                    </Text>
-                                                )}
-
-                                                <View className="flex-row gap-2">
-                                                    <Pressable
-                                                        onPress={() => handleOpenModal(log.id)}
-                                                        className="flex-1 px-3 py-2 rounded-lg bg-blue-500/20 active:opacity-80"
-                                                        disabled={saving}
-                                                    >
-                                                        <Text
-                                                            className="text-center text-blue-500 font-semibold text-sm">
-                                                            Edit
+                                                <View className="flex-row items-center justify-between gap-3">
+                                                    {log.notes ? (
+                                                        <Text style={{color: isDark ? '#94a3b8' : '#64748b'}}
+                                                              className="text-sm flex-1">
+                                                            Notes: {log.notes}
                                                         </Text>
-                                                    </Pressable>
-                                                    <Pressable
-                                                        onPress={() => handleDeleteWorkLog(log.id)}
-                                                        className="flex-1 px-3 py-2 rounded-lg bg-red-500/20 active:opacity-80"
-                                                        disabled={saving}
-                                                    >
-                                                        <Text
-                                                            className="text-center text-red-500 font-semibold text-sm">
-                                                            Delete
-                                                        </Text>
-                                                    </Pressable>
+                                                    ) : (
+                                                        <View className="flex-1"/>
+                                                    )}
+                                                    <View className="flex-row gap-2">
+                                                        <Pressable
+                                                            onPress={() => handleQuickComplete(log.id, log.is_completed)}
+                                                            className={`px-2 py-1 rounded active:opacity-80 ${log.is_completed ? 'bg-yellow-500/20' : 'bg-green-500/20'}`}
+                                                            disabled={saving}
+                                                        >
+                                                            <Text
+                                                                className={`font-semibold text-xs ${log.is_completed ? 'text-yellow-600' : 'text-green-500'}`}>
+                                                                {log.is_completed ? 'Mark not complete' : 'Mark complete'}
+                                                            </Text>
+                                                        </Pressable>
+                                                        <Pressable
+                                                            onPress={() => handleOpenModal(log.id)}
+                                                            className="px-2 py-1 rounded bg-blue-500/20 active:opacity-80"
+                                                            disabled={saving}
+                                                        >
+                                                            <Text
+                                                                className="text-blue-500 font-semibold text-xs">
+                                                                Edit
+                                                            </Text>
+                                                        </Pressable>
+                                                        <Pressable
+                                                            onPress={() => handleDeleteWorkLog(log.id)}
+                                                            className="px-2 py-1 rounded bg-red-500/20 active:opacity-80"
+                                                            disabled={saving}
+                                                        >
+                                                            <Text
+                                                                className="text-red-500 font-semibold text-xs">
+                                                                Delete
+                                                            </Text>
+                                                        </Pressable>
+                                                    </View>
                                                 </View>
                                             </View>
                                         );
                                     })}
                                 </View>
                             )}
-                        </View>
+                        </ScrollView>
                     </View>
-                </ScrollView>
+                </View>
 
                 {/* Add/Edit Work Modal */}
                 <Modal

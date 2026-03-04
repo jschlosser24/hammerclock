@@ -12,6 +12,21 @@ import {Ionicons} from '@expo/vector-icons';
 
 type Client = Database['public']['Tables']['client']['Row'];
 
+// Format phone number to (XXX) XXX-XXXX format
+const formatPhoneNumber = (value: string): string => {
+    const cleaned = value.replace(/\D/g, '');
+    if (cleaned.length === 0) return '';
+    if (cleaned.length <= 3) return cleaned;
+    if (cleaned.length <= 6) return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3)}`;
+    return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3, 6)}-${cleaned.slice(6, 10)}`;
+};
+
+// Validate email format
+const isValidEmail = (email: string): boolean => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
+};
+
 export default function Profile() {
     const router = useRouter();
     const { id } = useLocalSearchParams<{ id: string }>();
@@ -57,6 +72,16 @@ export default function Profile() {
 
         if (!client.first_name || !client.last_name) {
             showSnackbar('First name and last name are required', 'warning');
+            return;
+        }
+
+        if (client.email && !isValidEmail(client.email)) {
+            showSnackbar('Please enter a valid email address', 'warning');
+            return;
+        }
+
+        if (client.alt_email && !isValidEmail(client.alt_email)) {
+            showSnackbar('Please enter a valid alternate email address', 'warning');
             return;
         }
 
@@ -315,7 +340,7 @@ export default function Profile() {
                                             className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
                                             value={formData?.phone || ''}
                                             onChangeText={(text) =>
-                                                setFormData({...formData, phone: text})
+                                                setFormData({...formData, phone: formatPhoneNumber(text)})
                                             }
                                             editable={!saving && !loading}
                                         />

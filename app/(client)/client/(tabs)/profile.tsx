@@ -5,18 +5,20 @@ import {useEffect, useState} from 'react';
 import {useClient} from '@/hooks/useClient';
 import {useJobType, type JobType} from '@/hooks/useJobType';
 import {useClientJobType} from '@/hooks/useClientJobType';
+import {useSnackbar} from '@/lib/SnackbarContext';
 import {Footer} from "@/components/Footer";
 import {Database} from '@/lib/database.types';
 import {Ionicons} from '@expo/vector-icons';
 
 type Client = Database['public']['Tables']['client']['Row'];
 
-export default function Id() {
+export default function Profile() {
     const router = useRouter();
     const { id } = useLocalSearchParams<{ id: string }>();
     const {client, loading, error, fetchClientById, updateClient, deleteClient, isReady} = useClient();
     const {jobTypes, loading: jobTypesLoading} = useJobType();
     const {overrides, fetchOverrides, upsertOverride, deleteOverride} = useClientJobType();
+    const {showSnackbar} = useSnackbar();
     const [saving, setSaving] = useState(false);
     const [formData, setFormData] = useState<Partial<Client> | null>(null);
     const [editingOverrideId, setEditingOverrideId] = useState<string | null>(null);
@@ -49,12 +51,12 @@ export default function Id() {
 
     const handleSave = async () => {
         if (!client) {
-            alert('No client data to save');
+            showSnackbar('No client data to save', 'warning');
             return;
         }
 
         if (!client.first_name || !client.last_name) {
-            alert('First name and last name are required');
+            showSnackbar('First name and last name are required', 'warning');
             return;
         }
 
@@ -73,10 +75,10 @@ export default function Id() {
                 alt_email: client.alt_email,
                 updated_at: new Date().toISOString(),
             });
-            alert('Client updated successfully!');
+            showSnackbar('Client updated successfully!', 'success');
         } catch (err: any) {
             console.error('Error saving client:', err);
-            alert(`Error: ${err.message}`);
+            showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setSaving(false);
         }
@@ -85,21 +87,21 @@ export default function Id() {
     const handleSaveOverride = async (jobTypeId: string) => {
         try {
             if (!id) {
-                alert('Client ID is missing');
+                showSnackbar('Client ID is missing', 'warning');
                 return;
             }
             setSaving(true);
             const price = editingPrices[jobTypeId];
             if (!price || isNaN(parseFloat(price))) {
-                alert('Please enter a valid price');
+                showSnackbar('Please enter a valid price', 'warning');
                 return;
             }
             await upsertOverride(id, jobTypeId, price);
             setEditingOverrideId(null);
-            alert('Job type price override saved!');
+            showSnackbar('Job type price override saved!', 'success');
         } catch (err: any) {
             console.error('Error saving override:', err);
-            alert(`Error: ${err.message}`);
+            showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setSaving(false);
         }
@@ -113,10 +115,10 @@ export default function Id() {
         try {
             setSaving(true);
             await deleteOverride(overrideId);
-            alert('Price override deleted!');
+            showSnackbar('Price override deleted!', 'success');
         } catch (err: any) {
             console.error('Error deleting override:', err);
-            alert(`Error: ${err.message}`);
+            showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setSaving(false);
         }
@@ -133,7 +135,7 @@ export default function Id() {
             router.push('/(tabs)/clients');
         } catch (err: any) {
             console.error('Error deleting client:', err);
-            alert(`Error: ${err.message}`);
+            showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setSaving(false);
         }
@@ -199,13 +201,6 @@ export default function Id() {
                 {/* Header */}
                 <View className="px-6 py-4 bg-primary/10 dark:bg-primary/20 border-b border-border dark:border-border-dark flex-row items-center justify-between">
                     <View className="flex-row items-center gap-3">
-                        <Pressable
-                            onPress={() => router.push('/(tabs)/clients')}
-                            className="px-3 py-2 rounded-lg bg-muted/20 active:opacity-80"
-                            disabled={saving || loading}
-                        >
-                            <Text className="text-foreground dark:text-foreground-dark font-semibold">Back</Text>
-                        </Pressable>
                         <Text className="text-2xl font-bold text-foreground dark:text-foreground-dark">
                             Edit Client
                         </Text>
@@ -479,15 +474,21 @@ export default function Id() {
                                                 <View className="flex-row items-center gap-2 mb-3">
                                                     <Text
                                                         className="text-sm text-muted-foreground dark:text-muted-foreground-dark">
-                                                        Default: ${defaultPrice}
+                                                        Default:
+                                                        ${defaultPrice} {(jobType.payment_type?.trim() || '').toLowerCase() === 'hourly' ? '/hour' : 'One-Time'}
                                                     </Text>
                                                     {override && (
-                                                        <Text className="text-sm font-semibold text-blue-500">
-                                                            Custom: ${parseFloat(override.price).toFixed(2)}
-                                                        </Text>
+                                                        <View className="flex-row items-center gap-2">
+                                                            <Text className="text-sm font-semibold text-blue-500">
+                                                                Custom: ${parseFloat(override.price).toFixed(2)}
+                                                            </Text>
+                                                            <Text
+                                                                className={`text-sm font-semibold ${(jobType.payment_type?.trim() || '').toLowerCase() === 'hourly' ? 'text-blue-500' : 'text-primary'}`}>
+                                                                {(jobType.payment_type?.trim() || '').toLowerCase() === 'hourly' ? '/hour' : 'One-Time'}
+                                                            </Text>
+                                                        </View>
                                                     )}
                                                 </View>
-
                                                 {isEditing ? (
                                                     <View className="flex-row gap-2">
                                                         <View className="flex-1">
@@ -576,3 +577,4 @@ export default function Id() {
         </SafeAreaView>
     );
 }
+

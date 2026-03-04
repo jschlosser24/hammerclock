@@ -65,6 +65,51 @@ export type Database = {
         }
             Relationships: []
         }
+        client_job_type: {
+            Row: {
+                client_id: string
+                created_at: string | null
+                id: string
+                job_type_id: string
+                payment_type: string | null
+                price: string
+                updated_at: string | null
+            }
+            Insert: {
+                client_id: string
+                created_at?: string | null
+                id?: string
+                job_type_id: string
+                payment_type?: string | null
+                price: string
+                updated_at?: string | null
+            }
+            Update: {
+                client_id?: string
+                created_at?: string | null
+                id?: string
+                job_type_id?: string
+                payment_type?: string | null
+                price?: string
+                updated_at?: string | null
+            }
+            Relationships: [
+                {
+                    foreignKeyName: "fk_client"
+                    columns: ["client_id"]
+                    isOneToOne: false
+                    referencedRelation: "client"
+                    referencedColumns: ["id"]
+                },
+                {
+                    foreignKeyName: "fk_job_type"
+                    columns: ["job_type_id"]
+                    isOneToOne: false
+                    referencedRelation: "job_type"
+                    referencedColumns: ["id"]
+                },
+            ]
+        }
         job_type: {
             Row: {
                 clerk_id: string
@@ -72,6 +117,7 @@ export type Database = {
                 default_price: number
                 id: string
                 name: string
+                payment_type: string | null
                 updated_at: string | null
             }
             Insert: {
@@ -80,6 +126,7 @@ export type Database = {
                 default_price: number
                 id?: string
                 name: string
+                payment_type?: string | null
                 updated_at?: string | null
             }
             Update: {
@@ -88,33 +135,7 @@ export type Database = {
                 default_price?: number
                 id?: string
                 name?: string
-                updated_at?: string | null
-            }
-            Relationships: []
-        }
-        client_job_type: {
-            Row: {
-                id: string
-                client_id: string
-                job_type_id: string
-                price: string
-                created_at: string | null
-                updated_at: string | null
-            }
-            Insert: {
-                id?: string
-                client_id: string
-                job_type_id: string
-                price: string
-                created_at?: string | null
-                updated_at?: string | null
-            }
-            Update: {
-                id?: string
-                client_id?: string
-                job_type_id?: string
-                price?: string
-                created_at?: string | null
+                payment_type?: string | null
                 updated_at?: string | null
             }
             Relationships: []
@@ -152,6 +173,57 @@ export type Database = {
             }
         Relationships: []
       }
+        work_log: {
+            Row: {
+                client_id: string
+                created_at: string | null
+                hours: number | null
+                id: string
+                is_completed: boolean | null
+                job_type_id: string
+                notes: string | null
+                updated_at: string | null
+                work_date: string
+            }
+            Insert: {
+                client_id: string
+                created_at?: string | null
+                hours?: number | null
+                id?: string
+                is_completed?: boolean | null
+                job_type_id: string
+                notes?: string | null
+                updated_at?: string | null
+                work_date: string
+            }
+            Update: {
+                client_id?: string
+                created_at?: string | null
+                hours?: number | null
+                id?: string
+                is_completed?: boolean | null
+                job_type_id?: string
+                notes?: string | null
+                updated_at?: string | null
+                work_date?: string
+            }
+            Relationships: [
+                {
+                    foreignKeyName: "fk_client"
+                    columns: ["client_id"]
+                    isOneToOne: false
+                    referencedRelation: "client"
+                    referencedColumns: ["id"]
+                },
+                {
+                    foreignKeyName: "fk_job_type"
+                    columns: ["job_type_id"]
+                    isOneToOne: false
+                    referencedRelation: "job_type"
+                    referencedColumns: ["id"]
+                },
+            ]
+        }
     }
     Views: {
       [_ in never]: never

@@ -7,6 +7,7 @@ export interface JobType {
     clerk_id: string;
     name: string;
     default_price: string;
+    payment_type: string;
     created_at: string | null;
     updated_at: string | null;
 }
@@ -15,6 +16,7 @@ export interface JobTypeInsert {
     clerk_id: string;
     name: string;
     default_price: string;
+    payment_type?: string;
     created_at?: string;
     updated_at?: string;
 }
@@ -22,6 +24,7 @@ export interface JobTypeInsert {
 interface JobTypeUpdate {
     name?: string;
     default_price?: string;
+    payment_type?: string;
     updated_at?: string;
 }
 

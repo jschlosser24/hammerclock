@@ -1,0 +1,684 @@
+import {Text, View, ScrollView, Pressable, TextInput, ActivityIndicator, Modal, Platform} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {useLocalSearchParams} from 'expo-router';
+import {useEffect, useState} from 'react';
+import {Calendar} from 'react-native-calendars';
+import {useClient} from '@/hooks/useClient';
+import {useJobType} from '@/hooks/useJobType';
+import {useClientJobType} from '@/hooks/useClientJobType';
+import {useWorkLog} from '@/hooks/useWorkLog';
+import {useSnackbar} from '@/lib/SnackbarContext';
+import {Footer} from '@/components/Footer';
+import {Ionicons} from '@expo/vector-icons';
+import {useColorScheme} from '@/components/useColorScheme';
+
+export default function Work() {
+    const colorScheme = useColorScheme();
+    const isDark = colorScheme === 'dark';
+    const {showSnackbar} = useSnackbar();
+
+    const {id} = useLocalSearchParams<{ id: string }>();
+    const {client, loading: clientLoading, fetchClientById, isReady: clientReady} = useClient();
+    const {jobTypes, loading: jobTypesLoading} = useJobType();
+    const {overrides} = useClientJobType();
+    const {
+        workLogs,
+        loading: logsLoading,
+        fetchWorkLogs,
+        insertWorkLog,
+        updateWorkLog,
+        deleteWorkLog,
+        getWorkLogsByDate,
+        isReady: logsReady
+    } = useWorkLog();
+
+    const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+    const [markedDates, setMarkedDates] = useState<{ [key: string]: any }>({});
+    const [showModal, setShowModal] = useState(false);
+    const [isEditing, setIsEditing] = useState(false);
+    const [editingLogId, setEditingLogId] = useState<string | null>(null);
+    const [selectedJobType, setSelectedJobType] = useState<string | null>(null);
+    const [hours, setHours] = useState('');
+    const [isCompleted, setIsCompleted] = useState(false);
+    const [notes, setNotes] = useState('');
+    const [price, setPrice] = useState('');
+    const [saving, setSaving] = useState(false);
+
+    // Fetch data on mount
+    useEffect(() => {
+        if (!id || !clientReady) return;
+        fetchClientById(id);
+        fetchWorkLogs(id);
+    }, [id, clientReady]);
+
+    // Update marked dates whenever work logs change
+    useEffect(() => {
+        const marked: { [key: string]: any } = {};
+        workLogs.forEach((log) => {
+            marked[log.work_date] = {
+                marked: true,
+                dotColor: '#ef4444',
+                selected: log.work_date === selectedDate,
+                selectedColor: log.work_date === selectedDate ? '#059669' : undefined,
+            };
+        });
+        marked[selectedDate] = {
+            ...(marked[selectedDate] || {}),
+            selected: true,
+            selectedColor: '#059669',
+        };
+        setMarkedDates(marked);
+    }, [workLogs, selectedDate]);
+
+    const getPaymentTypeForJobType = (jobTypeId: string) => {
+        // Check if there's an override for this client/job type combo
+        const override = overrides.find((o) => o.job_type_id === jobTypeId);
+        if (override?.payment_type) {
+            return override.payment_type;
+        }
+        // Otherwise use the default from job_type
+        const jobType = jobTypes.find((j) => j.id === jobTypeId);
+        return jobType?.payment_type || 'one-time';
+    };
+
+    const selectedDateLogs = getWorkLogsByDate(selectedDate);
+
+    const calculateDayTotal = () => {
+        const completed = selectedDateLogs
+            .filter(log => log.is_completed)
+            .reduce((total, log) => {
+                const jobType = jobTypes.find((j) => j.id === log.job_type_id);
+                const defaultPrice = parseFloat(jobType?.default_price || '0');
+                const paymentType = getPaymentTypeForJobType(log.job_type_id);
+
+                if (paymentType === 'hourly' && log.hours) {
+                    return total + (defaultPrice * log.hours);
+                } else {
+                    return total + defaultPrice;
+                }
+            }, 0);
+
+        const total = selectedDateLogs.reduce((total, log) => {
+            const jobType = jobTypes.find((j) => j.id === log.job_type_id);
+            const defaultPrice = parseFloat(jobType?.default_price || '0');
+            const paymentType = getPaymentTypeForJobType(log.job_type_id);
+
+            if (paymentType === 'hourly' && log.hours) {
+                return total + (defaultPrice * log.hours);
+            } else {
+                return total + defaultPrice;
+            }
+        }, 0);
+
+        return {completed, total};
+    };
+
+    const calculateMonthTotal = () => {
+        const currentMonth = new Date(selectedDate).getMonth();
+        const currentYear = new Date(selectedDate).getFullYear();
+
+        const completed = workLogs
+            .filter(log => log.is_completed)
+            .reduce((total, log) => {
+                const logDate = new Date(log.work_date);
+                if (logDate.getMonth() !== currentMonth || logDate.getFullYear() !== currentYear) {
+                    return total;
+                }
+
+                const jobType = jobTypes.find((j) => j.id === log.job_type_id);
+                const defaultPrice = parseFloat(jobType?.default_price || '0');
+                const paymentType = getPaymentTypeForJobType(log.job_type_id);
+
+                if (paymentType === 'hourly' && log.hours) {
+                    return total + (defaultPrice * log.hours);
+                } else {
+                    return total + defaultPrice;
+                }
+            }, 0);
+
+        const total = workLogs.reduce((total, log) => {
+            const logDate = new Date(log.work_date);
+            if (logDate.getMonth() !== currentMonth || logDate.getFullYear() !== currentYear) {
+                return total;
+            }
+
+            const jobType = jobTypes.find((j) => j.id === log.job_type_id);
+            const defaultPrice = parseFloat(jobType?.default_price || '0');
+            const paymentType = getPaymentTypeForJobType(log.job_type_id);
+
+            if (paymentType === 'hourly' && log.hours) {
+                return total + (defaultPrice * log.hours);
+            } else {
+                return total + defaultPrice;
+            }
+        }, 0);
+
+        return {completed, total};
+    };
+
+    const handleOpenModal = (logId?: string) => {
+        if (logId) {
+            const log = workLogs.find((l) => l.id === logId);
+            if (log) {
+                setEditingLogId(logId);
+                setIsEditing(true);
+                setSelectedJobType(log.job_type_id);
+                setHours(log.hours?.toString() || '');
+                setIsCompleted(log.is_completed);
+                setNotes(log.notes || '');
+                setPrice(''); // Price is read-only, so we don't load it for editing
+            }
+        } else {
+            setEditingLogId(null);
+            setIsEditing(false);
+            setSelectedJobType(null);
+            setHours('');
+            setIsCompleted(false);
+            setNotes('');
+            setPrice('');
+        }
+        setShowModal(true);
+    };
+
+    const handleSaveWorkLog = async () => {
+        if (!id || !selectedJobType) {
+            showSnackbar('Please select a job type', 'warning');
+            return;
+        }
+
+        const paymentType = getPaymentTypeForJobType(selectedJobType);
+
+        if (paymentType === 'hourly' && (!hours || parseFloat(hours) <= 0)) {
+            showSnackbar('Please enter valid hours for hourly work', 'warning');
+            return;
+        }
+
+        try {
+            setSaving(true);
+
+            if (isEditing && editingLogId) {
+                // Update existing log
+                await updateWorkLog(editingLogId, {
+                    hours: paymentType === 'hourly' ? parseFloat(hours) : null,
+                    is_completed: isCompleted,
+                    notes: notes || null,
+                    updated_at: new Date().toISOString(),
+                });
+            } else {
+                // Create new log
+                await insertWorkLog({
+                    client_id: id,
+                    job_type_id: selectedJobType,
+                    work_date: selectedDate,
+                    hours: paymentType === 'hourly' ? parseFloat(hours) : null,
+                    is_completed: isCompleted,
+                    notes: notes || null,
+                });
+            }
+
+            setShowModal(false);
+            await fetchWorkLogs(id);
+            showSnackbar(isEditing ? 'Work log updated!' : 'Work log created!', 'success');
+        } catch (err: any) {
+            console.error('Error saving work log:', err);
+            showSnackbar(`Error: ${err.message}`, 'error');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleDeleteWorkLog = async (logId: string) => {
+        if (!confirm('Are you sure you want to delete this work log?')) {
+            return;
+        }
+
+        try {
+            setSaving(true);
+            await deleteWorkLog(logId);
+            await fetchWorkLogs(id!);
+            showSnackbar('Work log deleted!', 'success');
+        } catch (err: any) {
+            console.error('Error deleting work log:', err);
+            showSnackbar(`Error: ${err.message}`, 'error');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleDateSelect = (day: any) => {
+        setSelectedDate(day.dateString);
+    };
+
+    if (clientLoading || logsLoading) {
+        return (
+            <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={['top']}>
+                <View className="flex-1 items-center justify-center">
+                    <ActivityIndicator size="large"/>
+                </View>
+            </SafeAreaView>
+        );
+    }
+
+    if (!client) {
+        return (
+            <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={['top']}>
+                <View className="flex-1 items-center justify-center p-4">
+                    <Text className="text-foreground dark:text-foreground-dark">Client not found</Text>
+                </View>
+            </SafeAreaView>
+        );
+    }
+
+    return (
+        <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={['top', 'bottom']}>
+            <View className="flex-1">
+                {/* Header */}
+                <View
+                    className="px-6 py-4 bg-primary/10 dark:bg-primary/20 border-b border-border dark:border-border-dark">
+                    <View className="flex-row items-center justify-between">
+                        <View className="flex-row items-baseline gap-2">
+                            <Text className="text-2xl font-bold text-foreground dark:text-foreground-dark">
+                                Work Tracking
+                            </Text>
+                            <Text className="text-lg text-foreground dark:text-foreground-dark">
+                                ({client.first_name} {client.last_name})
+                            </Text>
+                        </View>
+                        <View className="flex-row items-center gap-2">
+                            <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-sm">
+                                {(() => {
+                                    const [year, month] = selectedDate.split('-');
+                                    return new Date(parseInt(year), parseInt(month) - 1, 1).toLocaleDateString('en-US', {
+                                        month: 'long',
+                                        year: 'numeric'
+                                    });
+                                })()} Total:
+                            </Text>
+                            <Text className="text-lg font-bold">
+                                <Text style={{color: '#10b981'}}>
+                                    ${calculateMonthTotal().completed.toFixed(2)}
+                                </Text>
+                                <Text style={{color: isDark ? '#94a3b8' : '#64748b'}}>
+                                    /
+                                </Text>
+                                <Text style={{color: isDark ? '#3b82f6' : '#2563eb'}}>
+                                    ${calculateMonthTotal().total.toFixed(2)}
+                                </Text>
+                            </Text>
+                        </View>
+                    </View>
+                </View>
+
+                {/* Content */}
+                <ScrollView className="flex-1">
+                    <View className={Platform.OS === 'web' ? 'flex-row' : 'flex-col'}>
+                        {/* Calendar */}
+                        <View className={Platform.OS === 'web' ? 'flex-1 px-4 py-6' : 'w-full px-4 py-6'}>
+                            <Calendar
+                                current={selectedDate}
+                                minDate="2024-01-01"
+                                maxDate="2026-12-31"
+                                onDayPress={handleDateSelect}
+                                markedDates={markedDates}
+                                theme={isDark ? {
+                                    backgroundColor: '#1e293b',
+                                    calendarBackground: '#1e293b',
+                                    textSectionTitleColor: '#f1f5f9',
+                                    textSectionTitleDisabledColor: '#64748b',
+                                    selectedDayBackgroundColor: '#059669',
+                                    selectedDayTextColor: '#ffffff',
+                                    todayTextColor: '#10b981',
+                                    dayTextColor: '#f1f5f9',
+                                    textDisabledColor: '#64748b',
+                                    dotColor: '#10b981',
+                                    selectedDotColor: '#ffffff',
+                                    arrowColor: '#10b981',
+                                    disabledArrowColor: '#64748b',
+                                    monthTextColor: '#f1f5f9',
+                                    indicatorColor: '#10b981',
+                                    textDayFontFamily: 'System',
+                                    textMonthFontFamily: 'System',
+                                    textDayHeaderFontFamily: 'System',
+                                    textDayFontSize: 16,
+                                    textMonthFontSize: 16,
+                                    textDayHeaderFontSize: 13,
+                                } : {
+                                    backgroundColor: '#ffffff',
+                                    calendarBackground: '#ffffff',
+                                    textSectionTitleColor: '#0f172a',
+                                    textSectionTitleDisabledColor: '#d1d5db',
+                                    selectedDayBackgroundColor: '#059669',
+                                    selectedDayTextColor: '#ffffff',
+                                    todayTextColor: '#10b981',
+                                    dayTextColor: '#0f172a',
+                                    textDisabledColor: '#d1d5db',
+                                    dotColor: '#10b981',
+                                    selectedDotColor: '#ffffff',
+                                    arrowColor: '#059669',
+                                    disabledArrowColor: '#d1d5db',
+                                    monthTextColor: '#0f172a',
+                                    indicatorColor: '#059669',
+                                    textDayFontFamily: 'System',
+                                    textMonthFontFamily: 'System',
+                                    textDayHeaderFontFamily: 'System',
+                                    textDayFontSize: 16,
+                                    textMonthFontSize: 16,
+                                    textDayHeaderFontSize: 13,
+                                }}
+                            />
+                        </View>
+
+                        {/* Selected Date Work Logs */}
+                        <View className={Platform.OS === 'web' ? 'flex-1 px-6 pb-6 py-6' : 'w-full px-6 pb-6'}>
+                            <View className="flex-row items-center justify-between mb-4">
+                                <View className="flex-1 flex-row items-center gap-3">
+                                    <Pressable
+                                        onPress={() => {
+                                            const [year, month, day] = selectedDate.split('-');
+                                            const prevDate = new Date(parseInt(year), parseInt(month) - 1, parseInt(day) - 1);
+                                            setSelectedDate(prevDate.toISOString().split('T')[0]);
+                                        }}
+                                        className="p-2 rounded-lg active:opacity-80"
+                                    >
+                                        <Ionicons name="chevron-back" size={24} color={isDark ? '#10b981' : '#059669'}/>
+                                    </Pressable>
+                                    <View>
+                                        <Text className="text-lg font-bold text-foreground dark:text-foreground-dark">
+                                            {(() => {
+                                                const [year, month, day] = selectedDate.split('-');
+                                                return new Date(parseInt(year), parseInt(month) - 1, parseInt(day)).toLocaleDateString('en-US', {
+                                                    weekday: 'long',
+                                                    year: 'numeric',
+                                                    month: 'long',
+                                                    day: 'numeric',
+                                                });
+                                            })()}
+                                        </Text>
+                                        <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-sm mt-1">
+                                            Day Total:{' '}
+                                            <Text style={{color: '#10b981'}} className="font-bold">
+                                                ${calculateDayTotal().completed.toFixed(2)}
+                                            </Text>
+                                            <Text style={{color: isDark ? '#94a3b8' : '#64748b'}}>
+                                                /
+                                            </Text>
+                                            <Text style={{color: isDark ? '#3b82f6' : '#2563eb'}} className="font-bold">
+                                                ${calculateDayTotal().total.toFixed(2)}
+                                            </Text>
+                                        </Text>
+                                    </View>
+                                    <Pressable
+                                        onPress={() => {
+                                            const [year, month, day] = selectedDate.split('-');
+                                            const nextDate = new Date(parseInt(year), parseInt(month) - 1, parseInt(day) + 1);
+                                            setSelectedDate(nextDate.toISOString().split('T')[0]);
+                                        }}
+                                        className="p-2 rounded-lg active:opacity-80"
+                                    >
+                                        <Ionicons name="chevron-forward" size={24}
+                                                  color={isDark ? '#10b981' : '#059669'}/>
+                                    </Pressable>
+                                </View>
+                                <Pressable
+                                    onPress={() => handleOpenModal()}
+                                    className="px-4 py-2 rounded-lg bg-primary active:opacity-90"
+                                >
+                                    <Text className="text-white font-semibold">Add Work</Text>
+                                </Pressable>
+                            </View>
+
+                            {selectedDateLogs.length === 0 ? (
+                                <View className="py-8 items-center">
+                                    <Text className="text-muted-foreground dark:text-muted-foreground-dark">
+                                        No work logged for this date
+                                    </Text>
+                                </View>
+                            ) : (
+                                <View className="gap-3">
+                                    {selectedDateLogs.map((log) => {
+                                        const jobType = jobTypes.find((j) => j.id === log.job_type_id);
+                                        const paymentType = getPaymentTypeForJobType(log.job_type_id);
+                                        const isHourly = paymentType === 'hourly';
+
+                                        return (
+                                            <View
+                                                key={log.id}
+                                                className="p-4 bg-card dark:bg-card-dark rounded-lg border border-border dark:border-border-dark"
+                                            >
+                                                <View className="flex-row items-center justify-between mb-2">
+                                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
+                                                          className="font-semibold">
+                                                        {jobType?.name}
+                                                    </Text>
+                                                    <View className="flex-row gap-2">
+                                                        {log.is_completed && (
+                                                            <View className="px-2 py-1 bg-green-500/20 rounded">
+                                                                <Text className="text-xs text-green-500 font-semibold">
+                                                                    Completed
+                                                                </Text>
+                                                            </View>
+                                                        )}
+                                                        <Text
+                                                            className={`text-xs font-semibold ${isHourly ? 'text-blue-500' : 'text-green-500'}`}
+                                                        >
+                                                            {isHourly ? '/hour' : 'One-Time'}
+                                                        </Text>
+                                                    </View>
+                                                </View>
+
+                                                <View className="flex-row items-center justify-between mb-2">
+                                                    <Text style={{color: isDark ? '#94a3b8' : '#64748b'}}
+                                                          className="text-sm">
+                                                        {isHourly && log.hours ? `${log.hours.toFixed(2)} hours` : 'One-time payment'}
+                                                    </Text>
+                                                    <Text style={{color: isDark ? '#94a3b8' : '#64748b'}}
+                                                          className="text-sm font-semibold">
+                                                        Price:
+                                                        ${isHourly && log.hours ? (parseFloat(jobType?.default_price || '0') * log.hours).toFixed(2) : jobType?.default_price || '0'}
+                                                    </Text>
+                                                </View>
+
+                                                {isHourly && log.hours && (
+                                                    <Text style={{color: isDark ? '#94a3b8' : '#64748b'}}
+                                                          className="text-sm mb-2">
+                                                        Hours: {log.hours.toFixed(2)}
+                                                    </Text>
+                                                )}
+
+                                                {log.notes && (
+                                                    <Text style={{color: isDark ? '#94a3b8' : '#64748b'}}
+                                                          className="text-sm mb-3">
+                                                        Notes: {log.notes}
+                                                    </Text>
+                                                )}
+
+                                                <View className="flex-row gap-2">
+                                                    <Pressable
+                                                        onPress={() => handleOpenModal(log.id)}
+                                                        className="flex-1 px-3 py-2 rounded-lg bg-blue-500/20 active:opacity-80"
+                                                        disabled={saving}
+                                                    >
+                                                        <Text
+                                                            className="text-center text-blue-500 font-semibold text-sm">
+                                                            Edit
+                                                        </Text>
+                                                    </Pressable>
+                                                    <Pressable
+                                                        onPress={() => handleDeleteWorkLog(log.id)}
+                                                        className="flex-1 px-3 py-2 rounded-lg bg-red-500/20 active:opacity-80"
+                                                        disabled={saving}
+                                                    >
+                                                        <Text
+                                                            className="text-center text-red-500 font-semibold text-sm">
+                                                            Delete
+                                                        </Text>
+                                                    </Pressable>
+                                                </View>
+                                            </View>
+                                        );
+                                    })}
+                                </View>
+                            )}
+                        </View>
+                    </View>
+                </ScrollView>
+
+                {/* Add/Edit Work Modal */}
+                <Modal
+                    visible={showModal}
+                    animationType="fade"
+                    transparent={true}
+                    onRequestClose={() => setShowModal(false)}
+                >
+                    <View className="flex-1 bg-black/50 items-center justify-center px-4">
+                        <View className={`${isDark ? 'bg-card-dark' : 'bg-card'} w-full rounded-2xl p-6 max-w-md`}>
+                            <View className="flex-row items-center justify-between mb-6">
+                                <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="text-xl font-bold">
+                                    {isEditing ? 'Edit Work Log' : 'Add Work Log'}
+                                </Text>
+                                <Pressable onPress={() => setShowModal(false)}>
+                                    <Ionicons name="close" size={24} color={isDark ? '#f1f5f9' : '#0f172a'}/>
+                                </Pressable>
+                            </View>
+
+                            <ScrollView>
+                                {/* Job Type Selection */}
+                                <View className="mb-4">
+                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
+                                          className="text-sm font-semibold mb-2">
+                                        Job Type
+                                    </Text>
+                                    <View
+                                        className={`border rounded-lg overflow-hidden ${isDark ? 'border-border-dark' : 'border-border'}`}>
+                                        {jobTypes.map((jobType) => (
+                                            <Pressable
+                                                key={jobType.id}
+                                                onPress={() => setSelectedJobType(jobType.id)}
+                                                className={`p-3 border-b ${
+                                                    selectedJobType === jobType.id
+                                                        ? isDark ? 'bg-primary/20' : 'bg-primary/10'
+                                                        : isDark ? 'bg-card-dark' : 'bg-card'
+                                                } ${isDark ? 'border-border-dark' : 'border-border'}`}
+                                            >
+                                                <View className="flex-row items-center justify-between">
+                                                    <Text
+                                                        style={{color: selectedJobType === jobType.id ? '#10b981' : (isDark ? '#f1f5f9' : '#0f172a')}}
+                                                        className={`text-sm ${selectedJobType === jobType.id ? 'font-bold' : ''}`}
+                                                    >
+                                                        {jobType.name}
+                                                    </Text>
+                                                    {selectedJobType === jobType.id && (
+                                                        <Ionicons name="checkmark" size={20} color="#10b981"/>
+                                                    )}
+                                                </View>
+                                            </Pressable>
+                                        ))}
+                                    </View>
+                                </View>
+
+                                {/* Hours Input (only for hourly) */}
+                                {selectedJobType && getPaymentTypeForJobType(selectedJobType) === 'hourly' && (
+                                    <View className="mb-4">
+                                        <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
+                                              className="text-sm font-semibold mb-2">
+                                            Hours
+                                        </Text>
+                                        <TextInput
+                                            placeholder="Enter hours"
+                                            placeholderTextColor={isDark ? '#64748b' : '#9ca3af'}
+                                            keyboardType="decimal-pad"
+                                            className={`px-3 py-2 rounded-lg border ${isDark ? 'bg-input-dark text-foreground-dark border-border-dark' : 'bg-input text-foreground border-border'}`}
+                                            value={hours}
+                                            onChangeText={setHours}
+                                            editable={!saving}
+                                        />
+                                    </View>
+                                )}
+
+                                {/* Price Input */}
+                                {selectedJobType && (
+                                    <View className="mb-4">
+                                        <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
+                                              className="text-sm font-semibold mb-2">
+                                            Price
+                                        </Text>
+                                        <View
+                                            className={`px-3 py-2 rounded-lg border ${isDark ? 'bg-input-dark border-border-dark' : 'bg-input border-border'}`}>
+                                            <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="text-sm">
+                                                ${jobTypes.find(j => j.id === selectedJobType)?.default_price || '0'}
+                                            </Text>
+                                        </View>
+                                        <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-xs mt-1">
+                                            Default price from job type
+                                        </Text>
+                                    </View>
+                                )}
+
+                                {/* Notes */}
+                                <View className="mb-4">
+                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
+                                          className="text-sm font-semibold mb-2">
+                                        Notes
+                                    </Text>
+                                    <TextInput
+                                        placeholder="Add notes (optional)"
+                                        placeholderTextColor={isDark ? '#64748b' : '#9ca3af'}
+                                        className={`px-3 py-2 rounded-lg border min-h-20 ${isDark ? 'bg-input-dark text-foreground-dark border-border-dark' : 'bg-input text-foreground border-border'}`}
+                                        value={notes}
+                                        onChangeText={setNotes}
+                                        editable={!saving}
+                                        multiline={true}
+                                    />
+                                </View>
+
+                                {/* Completed Checkbox */}
+                                <Pressable
+                                    onPress={() => setIsCompleted(!isCompleted)}
+                                    className={`flex-row items-center gap-3 p-3 rounded-lg border mb-6 ${isDark ? 'border-border-dark' : 'border-border'}`}
+                                >
+                                    <View
+                                        className={`w-6 h-6 rounded border-2 items-center justify-center ${
+                                            isCompleted
+                                                ? 'bg-primary border-primary'
+                                                : isDark ? 'border-border-dark' : 'border-border'
+                                        }`}
+                                    >
+                                        {isCompleted && <Ionicons name="checkmark" size={16} color="#ffffff"/>}
+                                    </View>
+                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="text-sm">
+                                        Mark as completed
+                                    </Text>
+                                </Pressable>
+
+                                {/* Action Buttons */}
+                                <View className="flex-row gap-3">
+                                    <Pressable
+                                        onPress={() => setShowModal(false)}
+                                        className={`flex-1 px-4 py-3 rounded-lg border active:opacity-80 ${isDark ? 'border-border-dark' : 'border-border'}`}
+                                        disabled={saving}
+                                    >
+                                        <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
+                                              className="text-center font-semibold">
+                                            Cancel
+                                        </Text>
+                                    </Pressable>
+                                    <Pressable
+                                        onPress={handleSaveWorkLog}
+                                        className="flex-1 px-4 py-3 rounded-lg bg-primary active:opacity-90"
+                                        disabled={saving}
+                                    >
+                                        <Text className="text-center text-white font-semibold">
+                                            {saving ? 'Saving...' : 'Save'}
+                                        </Text>
+                                    </Pressable>
+                                </View>
+                            </ScrollView>
+                        </View>
+                    </View>
+                </Modal>
+            </View>
+            <Footer/>
+        </SafeAreaView>
+    );
+}
+

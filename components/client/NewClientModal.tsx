@@ -4,6 +4,7 @@ import {useAuth} from '@clerk/clerk-expo';
 import { Database } from '@/lib/database.types';
 import { useColorScheme } from '@/components/useColorScheme';
 import {useClient} from '@/hooks/useClient';
+import {useSnackbar} from '@/lib/SnackbarContext';
 
 type ClientInsert = Database['public']['Tables']['client']['Insert'];
 
@@ -18,6 +19,7 @@ export default function NewClientModal({ visible, onClose, onSuccess }: NewClien
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
     const {insertClient, isReady} = useClient();
+    const {showSnackbar} = useSnackbar();
     const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState<ClientInsert>({
         clerk_id: userId || '',
@@ -35,12 +37,12 @@ export default function NewClientModal({ visible, onClose, onSuccess }: NewClien
 
     const handleSave = async () => {
         if (!isReady) {
-            alert('Please wait for the app to initialize');
+            showSnackbar('Please wait for the app to initialize', 'warning');
             return;
         }
 
         if (!formData.first_name || !formData.last_name) {
-            alert('First name and last name are required');
+            showSnackbar('First name and last name are required', 'warning');
             return;
         }
 
@@ -68,7 +70,7 @@ export default function NewClientModal({ visible, onClose, onSuccess }: NewClien
             onSuccess?.();
             onClose();
         } catch (err: any) {
-            alert(err.message);
+            showSnackbar(err.message, 'error');
         } finally {
             setLoading(false);
         }

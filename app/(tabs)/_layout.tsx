@@ -49,6 +49,13 @@ export default function AppLayout() {
                     }}
                 />
                 <Tabs.Screen
+                    name="work"
+                    options={{
+                        title: 'Work',
+                        tabBarIcon: ({color}) => <Ionicons name="briefcase" size={24} color={color}/>,
+                    }}
+                />
+                <Tabs.Screen
                     name="profile"
                     options={{
                         title: 'Profile',

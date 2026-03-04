@@ -53,16 +53,21 @@ export function useWorkLog(): UseWorkLogReturn {
     const [error, setError] = useState<string | null>(null);
 
     const fetchWorkLogs = useCallback(
-        async (clientId: string, startDate?: string, endDate?: string) => {
+        async (clientId: string = '', startDate?: string, endDate?: string) => {
             try {
                 setLoading(true);
                 setError(null);
 
                 let query = supabase
                     .from('work_log')
-                    .select('*')
-                    .eq('client_id', clientId)
-                    .order('work_date', {ascending: false});
+                    .select('*');
+
+                // Only filter by client if clientId is provided
+                if (clientId) {
+                    query = query.eq('client_id', clientId);
+                }
+
+                query = query.order('work_date', {ascending: false});
 
                 if (startDate) {
                     query = query.gte('work_date', startDate);

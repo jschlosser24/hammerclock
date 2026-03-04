@@ -6,6 +6,7 @@ export interface ClientJobType {
     client_id: string;
     job_type_id: string;
     price: string;
+    payment_type: string | null;
     created_at: string | null;
     updated_at: string | null;
 }
@@ -14,10 +15,12 @@ export interface ClientJobTypeInsert {
     client_id: string;
     job_type_id: string;
     price: string;
+    payment_type?: string | null;
 }
 
 interface ClientJobTypeUpdate {
     price?: string;
+    payment_type?: string | null;
     updated_at?: string;
 }
 

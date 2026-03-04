@@ -10,6 +10,7 @@ import ConfirmationDialog from '@/components/utils/ConfirmationDialog';
 import NewClientModal from '@/components/client/NewClientModal';
 import {ColumnSort, ColumnDef} from '@tanstack/react-table';
 import {useClient} from '@/hooks/useClient';
+import {useSnackbar} from '@/lib/SnackbarContext';
 import {Footer} from '@/components/Footer';
 
 type Client = Database['public']['Tables']['client']['Row'];
@@ -26,6 +27,7 @@ export default function Clients() {
     const isDark = colorScheme === 'dark';
     const router = useRouter();
     const {data, loading, error, fetchData, deleteClient, isReady} = useClient();
+    const {showSnackbar} = useSnackbar();
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
     const [showConfirm, setShowConfirm] = useState(false);
     const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
@@ -59,7 +61,7 @@ export default function Clients() {
         try {
             await deleteClient(id);
         } catch (err: any) {
-            alert(err.message);
+            showSnackbar(err.message, 'error');
         }
     }
 
@@ -124,7 +126,7 @@ export default function Clients() {
                                         event.stopPropagation();
                                         event.preventDefault();
                                         router.push({
-                                            pathname: '/(client)/client/[id]',
+                                            pathname: '/(client)/client/(tabs)/profile',
                                             params: { id: row.original.id }
                                         });
                                     }}

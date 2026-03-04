@@ -13,6 +13,8 @@ import {tokenCache} from '@clerk/clerk-expo/token-cache'
 import {Pressable, Text, View} from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
 import {SupabaseAuthSync} from "@/lib/SupabaseAuthSync";
+import {SnackbarProvider, useSnackbar} from "@/lib/SnackbarContext";
+import {Snackbar} from "@/components/Snackbar";
 
 
 export {
@@ -27,6 +29,11 @@ export const unstable_settings = {
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
+
+function SnackbarRenderer() {
+    const {currentMessage, dismissSnackbar} = useSnackbar();
+    return <Snackbar message={currentMessage} onDismiss={dismissSnackbar}/>;
+}
 
 export default function RootLayout() {
     const segments = useSegments();
@@ -70,9 +77,10 @@ function RootLayoutNav() {
 
     return (
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-            <View className={`flex-1 ${colorScheme === 'dark' ? 'dark' : ''}`}>
-                <ClerkProvider tokenCache={tokenCache}>
-                    <SupabaseAuthSync>
+            <SnackbarProvider>
+                <View className={`flex-1 ${colorScheme === 'dark' ? 'dark' : ''}`}>
+                    <ClerkProvider tokenCache={tokenCache}>
+                        <SupabaseAuthSync>
                             {inAuthGroup ? (
                                 // Auth routes - always render them
                                 <Slot/>
@@ -136,7 +144,9 @@ function RootLayoutNav() {
                             )}
                     </SupabaseAuthSync>
                 </ClerkProvider>
+                    <SnackbarRenderer/>
             </View>
+            </SnackbarProvider>
         </ThemeProvider>
     );
 }

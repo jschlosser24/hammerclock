@@ -4,6 +4,7 @@ import {useAuth, useUser as useClerkUser} from '@clerk/clerk-expo';
 import {useEffect, useState} from "react";
 import {useUser} from '@/hooks/useUser';
 import {useJobType, type JobType} from '@/hooks/useJobType';
+import {useSnackbar} from '@/lib/SnackbarContext';
 import {Database} from "@/lib/database.types";
 import {Footer} from '@/components/Footer';
 import {Ionicons} from '@expo/vector-icons';
@@ -15,8 +16,11 @@ export default function Profile() {
     const clerkUser = useClerkUser().user;
     const {user, loading, error, fetchUser, updateUser, isReady} = useUser();
     const {jobTypes, loading: jobTypesLoading, insertJobType, updateJobType, deleteJobType} = useJobType();
+    const {showSnackbar} = useSnackbar();
     const [saving, setSaving] = useState(false);
     const [formData, setFormData] = useState<Partial<User> | null>(null);
+
+    // ...existing code...
 
     // Email change states
     const [showEmailChange, setShowEmailChange] = useState(false);
@@ -29,6 +33,7 @@ export default function Profile() {
     // Job type form states
     const [jobTypeName, setJobTypeName] = useState('');
     const [jobTypePrice, setJobTypePrice] = useState('');
+    const [jobTypePaymentType, setJobTypePaymentType] = useState('one-time');
     const [editingJobType, setEditingJobType] = useState<JobType | null>(null);
     const [jobTypeSaving, setJobTypeSaving] = useState(false);
 
@@ -48,12 +53,12 @@ export default function Profile() {
 
     const handleSave = async () => {
         if (!user) {
-            alert('No user data to save');
+            showSnackbar('No user data to save', 'warning');
             return;
         }
 
         if (!formData?.first_name || !formData?.last_name) {
-            alert('First name and last name are required');
+            showSnackbar('First name and last name are required', 'warning');
             return;
         }
 
@@ -65,10 +70,10 @@ export default function Profile() {
                 email: formData.email,
                 updated_at: new Date().toISOString(),
             });
-            alert('Profile updated successfully!');
+            showSnackbar('Profile updated successfully!', 'success');
         } catch (err: any) {
             console.error('Error saving profile:', err);
-            alert(`Error: ${err.message}`);
+            showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setSaving(false);
         }
@@ -77,12 +82,12 @@ export default function Profile() {
     // Handle requesting email change verification code
     const handleRequestEmailChange = async () => {
         if (!newEmail || newEmail === user?.email) {
-            alert('Please enter a different email address');
+            showSnackbar('Please enter a different email address', 'warning');
             return;
         }
 
         if (!clerkUser) {
-            alert('User information not available');
+            showSnackbar('User information not available', 'warning');
             return;
         }
 
@@ -121,12 +126,12 @@ export default function Profile() {
     // Handle verifying email change
     const handleVerifyEmailChange = async () => {
         if (!verificationCode) {
-            alert('Please enter the verification code');
+            showSnackbar('Please enter the verification code', 'warning');
             return;
         }
 
         if (!clerkUser) {
-            alert('User information not available');
+            showSnackbar('User information not available', 'warning');
             return;
         }
 
@@ -168,7 +173,7 @@ export default function Profile() {
                 setVerificationCode('');
                 setFormData({...formData, email: newEmail});
 
-                alert('Email changed successfully!');
+                showSnackbar('Email changed successfully!', 'success');
             } else {
                 setEmailChangeError('Verification failed. Please try again.');
             }
@@ -183,13 +188,13 @@ export default function Profile() {
     // Handle adding or updating job type
     const handleSaveJobType = async () => {
         if (!jobTypeName.trim()) {
-            alert('Job type name is required');
+            showSnackbar('Job type name is required', 'warning');
             return;
         }
 
         const price = parseFloat(jobTypePrice);
         if (isNaN(price) || price < 0) {
-            alert('Please enter a valid price');
+            showSnackbar('Please enter a valid price', 'warning');
             return;
         }
 
@@ -201,6 +206,7 @@ export default function Profile() {
                 await updateJobType(editingJobType.id, {
                     name: jobTypeName.trim(),
                     default_price: price.toString(),
+                    payment_type: jobTypePaymentType,
                     updated_at: new Date().toISOString(),
                 });
             } else {
@@ -209,16 +215,18 @@ export default function Profile() {
                     clerk_id: userId!,
                     name: jobTypeName.trim(),
                     default_price: price.toString(),
+                    payment_type: jobTypePaymentType,
                 });
             }
 
             // Reset form
             setJobTypeName('');
             setJobTypePrice('');
+            setJobTypePaymentType('one-time');
             setEditingJobType(null);
         } catch (err: any) {
             console.error('Error saving job type:', err);
-            alert(`Error: ${err.message}`);
+            showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setJobTypeSaving(false);
         }
@@ -229,6 +237,7 @@ export default function Profile() {
         setEditingJobType(jobType);
         setJobTypeName(jobType.name);
         setJobTypePrice(jobType.default_price);
+        setJobTypePaymentType(jobType.payment_type);
     };
 
     // Handle canceling edit
@@ -236,6 +245,7 @@ export default function Profile() {
         setEditingJobType(null);
         setJobTypeName('');
         setJobTypePrice('');
+        setJobTypePaymentType('one-time');
     };
 
     // Handle price input to only allow valid dollar amounts
@@ -272,7 +282,7 @@ export default function Profile() {
             await deleteJobType(id);
         } catch (err: any) {
             console.error('Error deleting job type:', err);
-            alert(`Error: ${err.message}`);
+            showSnackbar(`Error: ${err.message}`, 'error');
         }
     };
 
@@ -515,6 +525,49 @@ export default function Profile() {
                                 </View>
                             </View>
 
+                            {/* Payment Type Selection */}
+                            <View className="mb-3">
+                                <Text className="text-xs font-semibold text-foreground dark:text-foreground-dark mb-2">
+                                    Payment Type
+                                </Text>
+                                <View className="flex-row gap-4">
+                                    <Pressable
+                                        onPress={() => setJobTypePaymentType('one-time')}
+                                        className="flex-row items-center gap-2"
+                                        disabled={jobTypeSaving}
+                                    >
+                                        <View
+                                            className={`w-5 h-5 rounded-full border-2 ${jobTypePaymentType === 'one-time' ? 'bg-primary border-primary' : 'border-border dark:border-border-dark'}`}>
+                                            {jobTypePaymentType === 'one-time' && (
+                                                <View
+                                                    className="w-full h-full rounded-full bg-primary items-center justify-center">
+                                                    <Ionicons name="checkmark" size={12} color="white"/>
+                                                </View>
+                                            )}
+                                        </View>
+                                        <Text
+                                            className="text-sm text-foreground dark:text-foreground-dark">One-Time</Text>
+                                    </Pressable>
+                                    <Pressable
+                                        onPress={() => setJobTypePaymentType('hourly')}
+                                        className="flex-row items-center gap-2"
+                                        disabled={jobTypeSaving}
+                                    >
+                                        <View
+                                            className={`w-5 h-5 rounded-full border-2 ${jobTypePaymentType === 'hourly' ? 'bg-primary border-primary' : 'border-border dark:border-border-dark'}`}>
+                                            {jobTypePaymentType === 'hourly' && (
+                                                <View
+                                                    className="w-full h-full rounded-full bg-primary items-center justify-center">
+                                                    <Ionicons name="checkmark" size={12} color="white"/>
+                                                </View>
+                                            )}
+                                        </View>
+                                        <Text
+                                            className="text-sm text-foreground dark:text-foreground-dark">Hourly</Text>
+                                    </Pressable>
+                                </View>
+                            </View>
+
                             <View className="flex-row gap-2">
                                 {editingJobType && (
                                     <Pressable
@@ -561,7 +614,7 @@ export default function Profile() {
                                             key={jobType.id}
                                             className="flex-row items-center justify-between p-3 bg-card dark:bg-card-dark rounded-lg border border-border dark:border-border-dark"
                                         >
-                                            <View className="flex-1">
+                                            <View className="flex-1 flex-row items-center gap-3">
                                                 <Text
                                                     className="text-foreground dark:text-foreground-dark font-semibold">
                                                     {jobType.name}
@@ -570,19 +623,25 @@ export default function Profile() {
                                                     className="text-sm text-muted-foreground dark:text-muted-foreground-dark">
                                                     ${parseFloat(jobType.default_price).toFixed(2)}
                                                 </Text>
+                                                <View>
+                                                    <Text
+                                                        className={`text-xs font-semibold ${jobType.payment_type === 'hourly' ? 'text-blue-500' : 'text-primary'}`}>
+                                                        {jobType.payment_type === 'hourly' ? '/hour' : 'One-Time'}
+                                                    </Text>
+                                                </View>
                                             </View>
                                             <View className="flex-row gap-2">
                                                 <Pressable
                                                     onPress={() => handleEditJobType(jobType)}
                                                     className="p-2 rounded-lg bg-blue-500/20 active:opacity-90"
                                                 >
-                                                    <Ionicons name="pencil" size={16} color="#3b82f6"/>
+                                                    <Ionicons name="pencil" size={18} color="#3b82f6"/>
                                                 </Pressable>
                                                 <Pressable
                                                     onPress={() => handleDeleteJobType(jobType.id)}
                                                     className="p-2 rounded-lg bg-red-500/20 active:opacity-90"
                                                 >
-                                                    <Ionicons name="trash" size={16} color="#ef4444"/>
+                                                    <Ionicons name="trash" size={18} color="#ef4444"/>
                                                 </Pressable>
                                             </View>
                                         </View>

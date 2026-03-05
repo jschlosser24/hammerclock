@@ -49,6 +49,13 @@ export default function AppLayout() {
                     }}
                 />
                 <Tabs.Screen
+                    name="analytics"
+                    options={{
+                        title: 'Analytics',
+                        tabBarIcon: ({color}) => <Ionicons name="stats-chart" size={24} color={color}/>,
+                    }}
+                />
+                <Tabs.Screen
                     name="work"
                     options={{
                         title: 'Work',

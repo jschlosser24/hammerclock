@@ -25,7 +25,7 @@ export default function SignUpScreen() {
                 redirectUrlComplete: '/(tabs)/dashboard',
             });
         } catch (err) {
-            console.error('Google sign-up error:', JSON.stringify(err, null, 2));
+            // Google sign-up error handled by Clerk
         }
     }, [isLoaded, signUp]);
 
@@ -42,7 +42,7 @@ export default function SignUpScreen() {
             await signUp.prepareEmailAddressVerification({strategy: 'email_code'});
             setPendingVerification(true);
         } catch (err) {
-            console.error(JSON.stringify(err, null, 2));
+            // Sign-up error handled by Clerk UI
         }
     }, [isLoaded, signUp, emailAddress, password]);
 
@@ -65,11 +65,9 @@ export default function SignUpScreen() {
                         router.replace('/(tabs)/dashboard');
                     },
                 });
-            } else {
-                console.error(JSON.stringify(signUpAttempt, null, 2));
             }
         } catch (err) {
-            console.error(JSON.stringify(err, null, 2));
+            // Verification error handled by Clerk UI
         }
     }, [isLoaded, signUp, code, setActive, router]);
 

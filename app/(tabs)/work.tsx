@@ -91,6 +91,18 @@ export default function Work() {
 
     const selectedDateLogs = workLogs.filter(log => log.work_date === selectedDate);
 
+    // Get all logs for the selected month
+    const getMonthLogs = () => {
+        const [year, month] = selectedDate.split('-');
+        return workLogs.filter(log => {
+            const logDate = log.work_date.substring(0, 7);
+            const selectedMonth = `${year}-${month}`;
+            return logDate === selectedMonth;
+        });
+    };
+
+    const monthLogs = getMonthLogs();
+
     const calculateDayTotal = () => {
         const completed = selectedDateLogs
             .filter(log => log.is_completed)
@@ -189,7 +201,6 @@ export default function Work() {
             await fetchWorkLogs('', startDate, endDate);
             showSnackbar(isEditing ? 'Work log updated!' : 'Work log created!', 'success');
         } catch (err: any) {
-            console.error('Error saving work log:', err);
             showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setSaving(false);
@@ -211,7 +222,6 @@ export default function Work() {
             await fetchWorkLogs('', startDate, endDate);
             showSnackbar('Work log deleted!', 'success');
         } catch (err: any) {
-            console.error('Error deleting work log:', err);
             showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setSaving(false);
@@ -232,7 +242,6 @@ export default function Work() {
             await fetchWorkLogs('', startDate, endDate);
             showSnackbar(!currentCompletedStatus ? 'Work log completed!' : 'Work log marked incomplete!', 'success');
         } catch (err: any) {
-            console.error('Error updating work log:', err);
             showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setSaving(false);
@@ -275,7 +284,7 @@ export default function Work() {
                             </Text>
                             <Text className="text-lg font-bold">
                                 <Text style={{color: '#10b981'}}>
-                                    ${selectedDateLogs
+                                    ${monthLogs
                                     .filter(log => log.is_completed)
                                     .reduce((total, log) => {
                                         const jobType = jobTypes.find((j) => j.id === log.job_type_id);
@@ -292,7 +301,7 @@ export default function Work() {
                                     /
                                 </Text>
                                 <Text style={{color: isDark ? '#3b82f6' : '#2563eb'}}>
-                                    ${selectedDateLogs
+                                    ${monthLogs
                                     .reduce((total, log) => {
                                         const jobType = jobTypes.find((j) => j.id === log.job_type_id);
                                         const defaultPrice = parseFloat(jobType?.default_price || '0');

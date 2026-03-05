@@ -190,7 +190,7 @@ export default function Analytics() {
             setAnalyticsData(Array.from(analyticsMap.values()));
             setDataLoaded(true);
         } catch (error) {
-            console.error('Error calculating analytics data:', error);
+            // Analytics calculation failed, show empty state
             setDataLoaded(true);
         }
     }, [clients, workLogs, jobTypes, clientsReady, logsReady]);

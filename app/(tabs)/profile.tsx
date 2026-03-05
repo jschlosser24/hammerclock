@@ -1,9 +1,9 @@
-import {ActivityIndicator, Text, View, TextInput, Pressable, ScrollView} from 'react-native';
+import {ActivityIndicator, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useAuth, useUser as useClerkUser} from '@clerk/clerk-expo';
 import {useEffect, useState} from "react";
 import {useUser} from '@/hooks/useUser';
-import {useJobType, type JobType} from '@/hooks/useJobType';
+import {type JobType, useJobType} from '@/hooks/useJobType';
 import {useSnackbar} from '@/lib/SnackbarContext';
 import {Database} from "@/lib/database.types";
 import {Footer} from '@/components/Footer';

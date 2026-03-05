@@ -1,14 +1,14 @@
-import {ActivityIndicator, Pressable, Text, View, ScrollView} from 'react-native';
+import {ActivityIndicator, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {useRouter, useFocusEffect} from 'expo-router';
-import {useEffect, useState, useCallback} from "react";
+import {useFocusEffect, useRouter} from 'expo-router';
+import {useCallback, useEffect, useState} from "react";
 import {Database} from '@/lib/database.types';
 import {DataTable} from "@/components/utils/DataTable";
 import {Ionicons} from '@expo/vector-icons';
 import {useColorScheme} from "@/components/useColorScheme";
 import ConfirmationDialog from '@/components/utils/ConfirmationDialog';
 import NewClientModal from '@/components/client/NewClientModal';
-import {ColumnSort, ColumnDef} from '@tanstack/react-table';
+import {ColumnDef, ColumnSort} from '@tanstack/react-table';
 import {useClient} from '@/hooks/useClient';
 import {useSnackbar} from '@/lib/SnackbarContext';
 import {Footer} from '@/components/Footer';
@@ -33,6 +33,25 @@ export default function Clients() {
     const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
     const [showNewClientModal, setShowNewClientModal] = useState(false);
     const [sortingState, setSortingState] = useState<ColumnSort[]>(INITIAL_SORT);
+    const [filterValue, setFilterValue] = useState('');
+
+    // Filter data based on search value
+    const filteredData = data.filter((client) => {
+        if (!filterValue.trim()) return true;
+
+        const searchLower = filterValue.toLowerCase();
+        const fullName = `${client.first_name} ${client.last_name}`.toLowerCase();
+        const address = `${client.first_street || ''}${client.second_street ? ' ' + client.second_street : ''}${client.city ? ', ' + client.city : ''}${client.state ? ', ' + client.state : ''}${client.zip ? ' ' + client.zip : ''}`.toLowerCase();
+
+        return (
+            fullName.includes(searchLower) ||
+            client.first_name?.toLowerCase().includes(searchLower) ||
+            client.last_name?.toLowerCase().includes(searchLower) ||
+            client.phone?.includes(searchLower) ||
+            client.email?.toLowerCase().includes(searchLower) ||
+            address.includes(searchLower)
+        );
+    });
 
     // Reset sorting every time the route is focused
     useFocusEffect(
@@ -202,11 +221,40 @@ export default function Clients() {
             />
             <ScrollView className="flex-1" contentContainerStyle={{flexGrow: 1}}>
                 <View className="flex-1">
-                    <View className="flex-row items-center justify-between px-4 py-3">
-                        <Text
-                            className="text-xl font-bold mb-4 text-foreground dark:text-foreground-dark">Clients</Text>
+                    {/* Header and Filter Section - All on One Line */}
+                    <View className="px-4 py-3 flex-row items-center justify-between gap-3">
+                        {/* Left side: Title and Filter */}
+                        <View className="flex-row items-center gap-3 flex-1">
+                            <Text
+                                className="text-xl font-bold text-foreground dark:text-foreground-dark whitespace-nowrap">
+                                Clients
+                            </Text>
+
+                            {/* Filter Input */}
+                            <View
+                                className="flex-0 w-1/2 flex-row items-center gap-2 bg-input dark:bg-input-dark rounded-lg border border-border dark:border-border-dark px-3 py-2">
+                                <Ionicons name="search" size={20} color={isDark ? '#94a3b8' : '#64748b'}/>
+                                <TextInput
+                                    placeholder="Filter by Name, Email, Phone, or Address"
+                                    placeholderTextColor={isDark ? '#64748b' : '#9ca3af'}
+                                    className="flex-1 text-foreground dark:text-foreground-dark"
+                                    value={filterValue}
+                                    onChangeText={setFilterValue}
+                                />
+                                {filterValue.length > 0 && (
+                                    <Pressable
+                                        onPress={() => setFilterValue('')}
+                                        className="p-1"
+                                    >
+                                        <Ionicons name="close" size={20} color={isDark ? '#94a3b8' : '#64748b'}/>
+                                    </Pressable>
+                                )}
+                            </View>
+                        </View>
+
+                        {/* Right side: New Client Button */}
                         <Pressable
-                            className="w-32 h-8 rounded-full bg-primary items-center justify-center"
+                            className="w-32 h-8 rounded-full bg-primary items-center justify-center whitespace-nowrap"
                             onPress={() => setShowNewClientModal(true)}
                         >
                             <Text className="text-foreground dark:text-foreground-dark font-semibold text-center">
@@ -214,9 +262,10 @@ export default function Clients() {
                             </Text>
                         </Pressable>
                     </View>
+
                     <DataTable
                         columns={columns}
-                        data={data}
+                        data={filteredData}
                         sorting={sortingState}
                         onSortingChange={setSortingState}
                     />

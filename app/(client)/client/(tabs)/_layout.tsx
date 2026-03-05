@@ -1,11 +1,10 @@
-import {Tabs} from 'expo-router';
+import {Tabs, useLocalSearchParams, useRouter} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
 import {SignOutButton} from "@/components/SignOutButton";
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {Platform, Text, View, Pressable} from 'react-native';
+import {Platform, Pressable, Text, View} from 'react-native';
 import {useColorScheme} from "@/components/useColorScheme";
 import {getTailwindColor} from "@/lib/colors";
-import {useRouter, useLocalSearchParams} from 'expo-router';
 
 
 export default function ClientLayout() {

@@ -1,9 +1,9 @@
-import {Pressable, Text, View, TextInput, ActivityIndicator, ScrollView} from 'react-native';
+import {ActivityIndicator, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {useRouter, useLocalSearchParams} from 'expo-router';
+import {useLocalSearchParams, useRouter} from 'expo-router';
 import {useEffect, useState} from 'react';
 import {useClient} from '@/hooks/useClient';
-import {useJobType, type JobType} from '@/hooks/useJobType';
+import {useJobType} from '@/hooks/useJobType';
 import {useClientJobType} from '@/hooks/useClientJobType';
 import {useSnackbar} from '@/lib/SnackbarContext';
 import {Footer} from "@/components/Footer";

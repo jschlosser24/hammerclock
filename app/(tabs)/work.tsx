@@ -1,4 +1,4 @@
-import {Text, View, ScrollView, Pressable, TextInput, ActivityIndicator, Modal, Platform} from 'react-native';
+import {ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useEffect, useState} from 'react';
 import {Calendar} from 'react-native-calendars';

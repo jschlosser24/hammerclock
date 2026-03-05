@@ -102,7 +102,6 @@ export default function Profile() {
             });
             showSnackbar('Client updated successfully!', 'success');
         } catch (err: any) {
-            console.error('Error saving client:', err);
             showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setSaving(false);
@@ -125,7 +124,6 @@ export default function Profile() {
             setEditingOverrideId(null);
             showSnackbar('Job type price override saved!', 'success');
         } catch (err: any) {
-            console.error('Error saving override:', err);
             showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setSaving(false);
@@ -142,7 +140,6 @@ export default function Profile() {
             await deleteOverride(overrideId);
             showSnackbar('Price override deleted!', 'success');
         } catch (err: any) {
-            console.error('Error deleting override:', err);
             showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setSaving(false);
@@ -159,7 +156,6 @@ export default function Profile() {
             await deleteClient(id!);
             router.push('/(tabs)/clients');
         } catch (err: any) {
-            console.error('Error deleting client:', err);
             showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setSaving(false);

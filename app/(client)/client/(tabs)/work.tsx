@@ -220,7 +220,6 @@ export default function Work() {
             await fetchWorkLogs(id);
             showSnackbar(isEditing ? 'Work log updated!' : 'Work log created!', 'success');
         } catch (err: any) {
-            console.error('Error saving work log:', err);
             showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setSaving(false);
@@ -235,10 +234,9 @@ export default function Work() {
         try {
             setSaving(true);
             await deleteWorkLog(logId);
-            await fetchWorkLogs(id!);
+            await fetchWorkLogs(id);
             showSnackbar('Work log deleted!', 'success');
         } catch (err: any) {
-            console.error('Error deleting work log:', err);
             showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setSaving(false);
@@ -252,10 +250,9 @@ export default function Work() {
                 is_completed: !currentCompletedStatus,
                 updated_at: new Date().toISOString(),
             });
-            await fetchWorkLogs(id!);
+            await fetchWorkLogs(id);
             showSnackbar(!currentCompletedStatus ? 'Work log completed!' : 'Work log marked incomplete!', 'success');
         } catch (err: any) {
-            console.error('Error updating work log:', err);
             showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setSaving(false);

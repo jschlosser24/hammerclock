@@ -112,7 +112,6 @@ export function useClientJobType(): UseClientJobTypeReturn {
                 // Refresh data after successful operation
                 await fetchOverrides(clientId);
             } catch (err: any) {
-                console.error('Upsert override error:', err);
                 throw err;
             }
         },

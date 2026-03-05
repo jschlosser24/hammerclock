@@ -45,7 +45,7 @@ export function useSupabaseClient(): UseSupabaseClientReturn {
                     setIsReady(true);
                 }
             } catch (error) {
-                console.error('Error getting Clerk token:', error);
+                // Token fetch failed, user will be logged out
                 if (isMounted) {
                     setAccessToken(null);
                     setIsReady(false);

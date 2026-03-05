@@ -72,7 +72,6 @@ export default function Profile() {
             });
             showSnackbar('Profile updated successfully!', 'success');
         } catch (err: any) {
-            console.error('Error saving profile:', err);
             showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setSaving(false);
@@ -178,7 +177,7 @@ export default function Profile() {
                 setEmailChangeError('Verification failed. Please try again.');
             }
         } catch (err: any) {
-            console.error('Error verifying email:', err);
+            showSnackbar(`Error: ${err.message}`, 'error');
             setEmailChangeError(err.message || 'Failed to verify email');
         } finally {
             setEmailChangeLoading(false);
@@ -225,7 +224,6 @@ export default function Profile() {
             setJobTypePaymentType('one-time');
             setEditingJobType(null);
         } catch (err: any) {
-            console.error('Error saving job type:', err);
             showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
             setJobTypeSaving(false);
@@ -281,7 +279,6 @@ export default function Profile() {
         try {
             await deleteJobType(id);
         } catch (err: any) {
-            console.error('Error deleting job type:', err);
             showSnackbar(`Error: ${err.message}`, 'error');
         }
     };

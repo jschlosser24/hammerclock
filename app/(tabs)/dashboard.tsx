@@ -31,7 +31,7 @@ export default function Dashboard() {
     const {userId} = useAuth();
     const {user: clerkUser} = useClerkUser();
     const {insertUser, isReady} = useUser();
-    const {workLogs, updateWorkLog, fetchWorkLogs} = useWorkLog();
+    const {workLogs, updateWorkLog, fetchWorkLogs, isReady: workLogsReady} = useWorkLog();
     const {jobTypes} = useJobType();
     const userCreationAttempted = useRef(false);
     const [showCardSettings, setShowCardSettings] = useState(false);
@@ -59,11 +59,14 @@ export default function Dashboard() {
             }
         };
         loadCardConfig();
+    }, []);
 
-        // Fetch today's work logs
-        const today = new Date().toISOString().split('T')[0];
-        fetchWorkLogs('', today, today);
-    }, [fetchWorkLogs]);
+    // Fetch work logs when ready
+    useEffect(() => {
+        if (!workLogsReady) return;
+        // Fetch all work logs so TodoCard can filter by selected date
+        fetchWorkLogs('');
+    }, [workLogsReady, fetchWorkLogs]);
 
     // Save card configuration to AsyncStorage whenever it changes
     useEffect(() => {
@@ -135,9 +138,8 @@ export default function Dashboard() {
         if (!editingLogId) return;
         try {
             await updateWorkLog(editingLogId, updates as any);
-            // Refresh data
-            const today = new Date().toISOString().split('T')[0];
-            await fetchWorkLogs('', today, today);
+            // Refresh all work logs
+            await fetchWorkLogs('');
             setShowEditModal(false);
             setEditingLogId(null);
         } catch (error) {

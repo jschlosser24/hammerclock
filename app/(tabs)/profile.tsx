@@ -234,7 +234,7 @@ export default function Profile() {
     const handleEditJobType = (jobType: JobType) => {
         setEditingJobType(jobType);
         setJobTypeName(jobType.name);
-        setJobTypePrice(jobType.default_price);
+        setJobTypePrice(jobType.default_price.toString());
         setJobTypePaymentType(jobType.payment_type);
     };
 

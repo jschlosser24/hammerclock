@@ -110,6 +110,47 @@ export type Database = {
                 },
             ]
         }
+        material_items: {
+            Row: {
+                client_id: string
+                created_at: string | null
+                id: string
+                is_paid: boolean
+                item_name: string
+                quantity: number
+                unit_price: number
+                updated_at: string | null
+            }
+            Insert: {
+                client_id: string
+                created_at?: string | null
+                id?: string
+                is_paid?: boolean
+                item_name: string
+                quantity: number
+                unit_price: number
+                updated_at?: string | null
+            }
+            Update: {
+                client_id?: string
+                created_at?: string | null
+                id?: string
+                is_paid?: boolean
+                item_name?: string
+                quantity?: number
+                unit_price?: number
+                updated_at?: string | null
+            }
+            Relationships: [
+                {
+                    foreignKeyName: "material_items_client_id_fkey"
+                    columns: ["client_id"]
+                    isOneToOne: false
+                    referencedRelation: "client"
+                    referencedColumns: ["id"]
+                },
+            ]
+        }
         job_type: {
             Row: {
                 clerk_id: string

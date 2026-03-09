@@ -61,12 +61,13 @@ export default function Dashboard() {
         loadCardConfig();
     }, []);
 
-    // Fetch work logs when ready
+    // Fetch work logs once when component mounts
     useEffect(() => {
         if (!workLogsReady) return;
         // Fetch all work logs so TodoCard can filter by selected date
+        // Only run once on initial mount, not on every token refresh
         fetchWorkLogs('');
-    }, [workLogsReady, fetchWorkLogs]);
+    }, [workLogsReady]);
 
     // Save card configuration to AsyncStorage whenever it changes
     useEffect(() => {

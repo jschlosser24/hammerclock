@@ -1,4 +1,4 @@
-import {useState, useCallback} from 'react';
+import {useState, useCallback, useRef, useEffect} from 'react';
 import {useSupabaseClient} from '@/lib/useSupabaseClient';
 
 export interface WorkLog {
@@ -48,9 +48,15 @@ interface UseWorkLogReturn {
  */
 export function useWorkLog(): UseWorkLogReturn {
     const {client: supabase, isReady} = useSupabaseClient();
+    const supabaseRef = useRef(supabase);
     const [workLogs, setWorkLogs] = useState<WorkLog[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+
+    // Keep ref up to date, but don't use it in dependencies
+    useEffect(() => {
+        supabaseRef.current = supabase;
+    }, [supabase]);
 
     const fetchWorkLogs = useCallback(
         async (clientId: string = '', startDate?: string, endDate?: string) => {
@@ -58,7 +64,7 @@ export function useWorkLog(): UseWorkLogReturn {
                 setLoading(true);
                 setError(null);
 
-                let query = supabase
+                let query = supabaseRef.current
                     .from('work_log')
                     .select('*');
 
@@ -87,13 +93,13 @@ export function useWorkLog(): UseWorkLogReturn {
                 setLoading(false);
             }
         },
-        [supabase]
+        []
     );
 
     const insertWorkLog = useCallback(
         async (workLogData: WorkLogInsert) => {
             try {
-                const {error: insertError} = await supabase
+                const {error: insertError} = await supabaseRef.current
                     .from('work_log')
                     .insert([workLogData]);
 
@@ -105,13 +111,13 @@ export function useWorkLog(): UseWorkLogReturn {
                 throw err;
             }
         },
-        [supabase, fetchWorkLogs]
+        [fetchWorkLogs]
     );
 
     const updateWorkLog = useCallback(
         async (id: string, workLogData: WorkLogUpdate) => {
             try {
-                const {error: updateError} = await supabase
+                const {error: updateError} = await supabaseRef.current
                     .from('work_log')
                     .update(workLogData)
                     .eq('id', id);
@@ -121,13 +127,13 @@ export function useWorkLog(): UseWorkLogReturn {
                 throw err;
             }
         },
-        [supabase]
+        []
     );
 
     const deleteWorkLog = useCallback(
         async (id: string) => {
             try {
-                const {error: deleteError} = await supabase
+                const {error: deleteError} = await supabaseRef.current
                     .from('work_log')
                     .delete()
                     .eq('id', id);
@@ -139,7 +145,7 @@ export function useWorkLog(): UseWorkLogReturn {
                 throw err;
             }
         },
-        [supabase]
+        []
     );
 
     const getWorkLogsByDate = useCallback(

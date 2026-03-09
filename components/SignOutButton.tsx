@@ -26,11 +26,9 @@ export function SignOutButton() {
   return (
     <Pressable
       onPress={handleSignOut}
-      className="flex-row items-center"
+      className="px-4 py-2 rounded-lg bg-primary items-center justify-center"
     >
-      <View className="w-20 h-8 rounded-full bg-primary items-center justify-center">
-        <Text className="text-foreground dark:text-foreground-dark text-sm font-semibold">Sign Out</Text>
-      </View>
+      <Text className="text-white font-semibold">Sign Out</Text>
     </Pressable>
   );
 }

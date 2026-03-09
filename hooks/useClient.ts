@@ -1,4 +1,4 @@
-import {useState, useCallback, useEffect} from 'react';
+import {useState, useCallback, useEffect, useRef} from 'react';
 import {useSupabaseClient} from '@/lib/useSupabaseClient';
 import {Database} from '@/lib/database.types';
 
@@ -26,17 +26,23 @@ interface UseClientReturn {
  */
 export function useClient(): UseClientReturn {
     const {client: supabase, isReady} = useSupabaseClient();
+    const supabaseRef = useRef(supabase);
     const [data, setData] = useState<Client[]>([]);
     const [client, setClient] = useState<Client | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+
+    // Keep ref up to date, but don't use it in dependencies
+    useEffect(() => {
+        supabaseRef.current = supabase;
+    }, [supabase]);
 
     const fetchData = useCallback(async () => {
         try {
             setLoading(true);
             setError(null);
 
-            const {data: fetchedData, error: fetchError} = await supabase
+            const {data: fetchedData, error: fetchError} = await supabaseRef.current
                 .from('client')
                 .select('*');
 
@@ -48,7 +54,7 @@ export function useClient(): UseClientReturn {
         } finally {
             setLoading(false);
         }
-    }, [supabase]);
+    }, []);
 
     const fetchClientById = useCallback(
         async (id: string) => {
@@ -56,7 +62,7 @@ export function useClient(): UseClientReturn {
                 setLoading(true);
                 setError(null);
 
-                const {data: fetchedClient, error: fetchError} = await supabase
+                const {data: fetchedClient, error: fetchError} = await supabaseRef.current
                     .from('client')
                     .select('*')
                     .eq('id', id)
@@ -72,13 +78,13 @@ export function useClient(): UseClientReturn {
                 setLoading(false);
             }
         },
-        [supabase]
+        []
     );
 
     const insertClient = useCallback(
         async (clientData: ClientInsert) => {
             try {
-                const {error: insertError} = await supabase
+                const {error: insertError} = await supabaseRef.current
                     .from('client')
                     .insert([clientData]);
 
@@ -90,13 +96,13 @@ export function useClient(): UseClientReturn {
                 throw err;
             }
         },
-        [supabase, fetchData]
+        [fetchData]
     );
 
     const updateClient = useCallback(
         async (id: string, clientData: ClientUpdate) => {
             try {
-                const {error: updateError} = await supabase
+                const {error: updateError} = await supabaseRef.current
                     .from('client')
                     .update(clientData)
                     .eq('id', id);
@@ -114,13 +120,13 @@ export function useClient(): UseClientReturn {
                 throw err;
             }
         },
-        [supabase, fetchData, client]
+        [fetchData, client]
     );
 
     const deleteClient = useCallback(
         async (id: string) => {
             try {
-                const {error: deleteError} = await supabase
+                const {error: deleteError} = await supabaseRef.current
                     .from('client')
                     .delete()
                     .eq('id', id);
@@ -138,7 +144,7 @@ export function useClient(): UseClientReturn {
                 throw err;
             }
         },
-        [supabase, fetchData, client]
+        [fetchData, client]
     );
 
     // Fetch data when Supabase client is ready
@@ -146,7 +152,7 @@ export function useClient(): UseClientReturn {
         if (isReady) {
             fetchData();
         }
-    }, [isReady, fetchData]);
+    }, [isReady]);
 
     return {
         data,

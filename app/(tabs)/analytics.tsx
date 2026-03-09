@@ -114,7 +114,7 @@ export default function Analytics() {
 
         // Fetch work logs for all clients (empty clientId fetches all)
         fetchWorkLogs('');
-    }, [logsReady, fetchWorkLogs]);
+    }, [logsReady]);
 
     // Calculate analytics data
     useEffect(() => {

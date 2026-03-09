@@ -12,7 +12,7 @@ interface RevenueCardProps {
 export default function RevenueCard({onEdit}: RevenueCardProps) {
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
-    const {workLogs, loading, fetchWorkLogs} = useWorkLog();
+    const {workLogs, loading, fetchWorkLogs, isReady} = useWorkLog();
     const {jobTypes} = useJobType();
     const [revenue, setRevenue] = useState({completed: 0, total: 0});
     const [startDate, setStartDate] = useState(() => {
@@ -46,17 +46,18 @@ export default function RevenueCard({onEdit}: RevenueCardProps) {
 
     // Initial fetch when component mounts
     useEffect(() => {
+        if (!isReady) return;
         const now = new Date();
         const start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
         const end = now.toISOString().split('T')[0];
         fetchWorkLogs('', start, end);
-    }, []);
+    }, [isReady]);
 
     // Fetch when dates change
     useEffect(() => {
         // Fetch work logs for the date range
         fetchWorkLogs('', startDate, endDate);
-    }, [startDate, endDate, fetchWorkLogs]);
+    }, [startDate, endDate]);
 
     useEffect(() => {
         // Calculate revenue

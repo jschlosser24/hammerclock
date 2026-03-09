@@ -17,7 +17,7 @@ interface ChartDataPoint {
 export default function MonthlyRevenueCard() {
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
-    const {workLogs, loading, fetchWorkLogs} = useWorkLog();
+    const {workLogs, loading, fetchWorkLogs, isReady} = useWorkLog();
     const {jobTypes} = useJobType();
     const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
     const [selectedJobType, setSelectedJobType] = useState<string | null>(null);
@@ -27,6 +27,7 @@ export default function MonthlyRevenueCard() {
 
     // Fetch data on mount
     useEffect(() => {
+        if (!isReady) return;
         const fetchData = async () => {
             try {
                 // Fetch last 12 months of data
@@ -45,7 +46,7 @@ export default function MonthlyRevenueCard() {
         };
 
         fetchData();
-    }, [fetchWorkLogs]);
+    }, [isReady]);
 
     // Refetch data when card comes into focus
     useFocusEffect(
@@ -66,7 +67,7 @@ export default function MonthlyRevenueCard() {
             };
 
             fetchData();
-        }, [fetchWorkLogs])
+        }, [])
     );
 
     useEffect(() => {

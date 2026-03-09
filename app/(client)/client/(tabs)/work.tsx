@@ -294,9 +294,6 @@ export default function Work() {
                             <Text className="text-2xl font-bold text-foreground dark:text-foreground-dark">
                                 Work Tracking
                             </Text>
-                            <Text className="text-lg text-foreground dark:text-foreground-dark">
-                                ({client.first_name} {client.last_name})
-                            </Text>
                         </View>
                         <View className="flex-row items-center gap-2">
                             <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-sm">

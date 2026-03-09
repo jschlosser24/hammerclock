@@ -14,7 +14,7 @@ import {Database} from '@/lib/database.types';
 
 type Client = Database['public']['Tables']['client']['Row'];
 
-export default function Work() {
+export default function Tracking() {
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
     const {showSnackbar} = useSnackbar();
@@ -48,7 +48,7 @@ export default function Work() {
 
     // Fetch data on mount
     useEffect(() => {
-        if (!clientsReady || clients.length === 0) return;
+        if (!clientsReady) return;
 
         // Fetch work logs for all clients with current month
         const currentDate = selectedDate;
@@ -58,7 +58,7 @@ export default function Work() {
 
         // Fetch all work logs with date range for better performance
         fetchWorkLogs('', startDate, endDate);
-    }, [clientsReady, clients.length]);
+    }, [clientsReady]);
 
     // Update marked dates whenever work logs change
     useEffect(() => {

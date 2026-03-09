@@ -220,13 +220,12 @@ export default function Profile() {
         <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={['top', 'bottom']}>
             <View className="flex-1">
                 {/* Header */}
-                <View className="px-6 py-4 bg-primary/10 dark:bg-primary/20 border-b border-border dark:border-border-dark flex-row items-center justify-between">
-                    <View className="flex-row items-center gap-3">
+                <View
+                    className="px-6 py-4 bg-primary/10 dark:bg-primary/20 border-b border-border dark:border-border-dark">
+                    <View className="flex-row items-center justify-between">
                         <Text className="text-2xl font-bold text-foreground dark:text-foreground-dark">
                             Edit Client
                         </Text>
-                    </View>
-                    <View className="flex-row gap-2">
                         <Pressable
                             onPress={handleDelete}
                             className="px-4 py-2 rounded-lg bg-red-500/10 active:opacity-80"

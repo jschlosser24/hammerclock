@@ -1,7 +1,7 @@
 import {ActivityIndicator, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useFocusEffect, useRouter} from 'expo-router';
-import {useCallback, useEffect, useState} from "react";
+import {useCallback, useState} from "react";
 import {Database} from '@/lib/database.types';
 import {DataTable} from "@/components/utils/DataTable";
 import {Ionicons} from '@expo/vector-icons';
@@ -28,7 +28,6 @@ export default function Clients() {
     const router = useRouter();
     const {data, loading, error, fetchData, deleteClient, isReady} = useClient();
     const {showSnackbar} = useSnackbar();
-    const [openMenuId, setOpenMenuId] = useState<string | null>(null);
     const [showConfirm, setShowConfirm] = useState(false);
     const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
     const [showNewClientModal, setShowNewClientModal] = useState(false);
@@ -59,22 +58,6 @@ export default function Clients() {
             setSortingState(INITIAL_SORT);
         }, [])
     );
-
-    // Close menu when clicking outside
-    useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            const target = event.target as HTMLElement;
-            // Don't close if clicking on the dots button or inside the menu
-            if (!target.closest('button[type="button"]') || target.closest('.actions-menu')) {
-                setOpenMenuId(null);
-            }
-        };
-
-        if (openMenuId !== null) {
-            document.addEventListener('click', handleClickOutside);
-            return () => document.removeEventListener('click', handleClickOutside);
-        }
-    }, [openMenuId]);
 
     const handleDelete = async (id: string) => {
         try {
@@ -119,53 +102,31 @@ export default function Clients() {
             header: 'Actions',
             enableSorting: false,
             cell: ({row}: { row: { original: Client } }) => {
-                const isOpen = openMenuId === row.original.id;
-
                 return (
-                    <div className="relative">
+                    <div className="flex flex-row gap-2">
                         <button
                             type="button"
-                            className="w-8 h-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/30 dark:hover:bg-muted-dark/30"
                             onClick={(event) => {
                                 event.stopPropagation();
-                                setOpenMenuId(isOpen ? null : row.original.id);
+                                router.push({
+                                    pathname: '/(client)/client/(tabs)/profile',
+                                    params: {id: row.original.id}
+                                });
                             }}
+                            className="p-2 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 active:opacity-80"
                         >
-                            <Ionicons name="ellipsis-vertical" size={24} color={isDark ? '#f1f5f9' : '#0f172a'}/>
+                            <Ionicons name="pencil" size={16} color="#3b82f6"/>
                         </button>
-                        {isOpen && (
-                            <div
-                                className="actions-menu absolute right-0 mt-2 w-32 rounded-lg border border-border dark:border-border-dark bg-card dark:bg-card-dark shadow-lg z-10"
-                                onClick={(event) => event.stopPropagation()}
-                            >
-                                <button
-                                    type="button"
-                                    className="w-full px-3 py-2 text-left text-sm text-foreground dark:text-foreground-dark hover:bg-muted/40 dark:hover:bg-muted-dark/40"
-                                    onClick={(event) => {
-                                        event.stopPropagation();
-                                        event.preventDefault();
-                                        router.push({
-                                            pathname: '/(client)/client/(tabs)/profile',
-                                            params: { id: row.original.id }
-                                        });
-                                    }}
-                                >
-                                    Edit
-                                </button>
-                                <button
-                                    type="button"
-                                    className="w-full px-3 py-2 text-left text-sm text-red-500 hover:bg-red-500/10"
-                                    onClick={() => {
-                                        setOpenMenuId(null);
-                                        setClientToDelete(row.original);
-                                        setShowConfirm(true);
-                                    }
-                                    }
-                                >
-                                    Delete
-                                </button>
-                            </div>
-                        )}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setClientToDelete(row.original);
+                                setShowConfirm(true);
+                            }}
+                            className="p-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 active:opacity-80"
+                        >
+                            <Ionicons name="trash" size={16} color="#ef4444"/>
+                        </button>
                     </div>
                 );
             },
@@ -254,10 +215,10 @@ export default function Clients() {
 
                         {/* Right side: New Client Button */}
                         <Pressable
-                            className="w-32 h-8 rounded-full bg-primary items-center justify-center whitespace-nowrap"
+                            className="px-4 py-2 rounded-lg bg-primary items-center justify-center whitespace-nowrap"
                             onPress={() => setShowNewClientModal(true)}
                         >
-                            <Text className="text-foreground dark:text-foreground-dark font-semibold text-center">
+                            <Text className="text-white font-semibold text-center">
                                 New Client
                             </Text>
                         </Pressable>

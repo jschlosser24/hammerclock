@@ -1,4 +1,4 @@
-import {useState, useCallback, useEffect} from 'react';
+import {useState, useCallback, useEffect, useRef} from 'react';
 import {useSupabaseClient} from '@/lib/useSupabaseClient';
 
 // Define JobType interface directly
@@ -46,16 +46,22 @@ interface UseJobTypeReturn {
  */
 export function useJobType(): UseJobTypeReturn {
     const {client: supabase, isReady} = useSupabaseClient();
+    const supabaseRef = useRef(supabase);
     const [jobTypes, setJobTypes] = useState<JobType[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+
+    // Keep ref up to date, but don't use it in dependencies
+    useEffect(() => {
+        supabaseRef.current = supabase;
+    }, [supabase]);
 
     const fetchJobTypes = useCallback(async () => {
         try {
             setLoading(true);
             setError(null);
 
-            const {data: fetchedData, error: fetchError} = await supabase
+            const {data: fetchedData, error: fetchError} = await supabaseRef.current
                 .from('job_type')
                 .select('*')
                 .order('name', {ascending: true});
@@ -68,12 +74,12 @@ export function useJobType(): UseJobTypeReturn {
         } finally {
             setLoading(false);
         }
-    }, [supabase]);
+    }, []);
 
     const insertJobType = useCallback(
         async (jobTypeData: JobTypeInsert) => {
             try {
-                const {error: insertError} = await supabase
+                const {error: insertError} = await supabaseRef.current
                     .from('job_type')
                     .insert([jobTypeData]);
 
@@ -85,13 +91,13 @@ export function useJobType(): UseJobTypeReturn {
                 throw err;
             }
         },
-        [supabase, fetchJobTypes]
+        [fetchJobTypes]
     );
 
     const updateJobType = useCallback(
         async (id: string, jobTypeData: JobTypeUpdate) => {
             try {
-                const {error: updateError} = await supabase
+                const {error: updateError} = await supabaseRef.current
                     .from('job_type')
                     .update(jobTypeData)
                     .eq('id', id);
@@ -104,13 +110,13 @@ export function useJobType(): UseJobTypeReturn {
                 throw err;
             }
         },
-        [supabase, fetchJobTypes]
+        [fetchJobTypes]
     );
 
     const deleteJobType = useCallback(
         async (id: string) => {
             try {
-                const {error: deleteError} = await supabase
+                const {error: deleteError} = await supabaseRef.current
                     .from('job_type')
                     .delete()
                     .eq('id', id);
@@ -123,7 +129,7 @@ export function useJobType(): UseJobTypeReturn {
                 throw err;
             }
         },
-        [supabase, fetchJobTypes]
+        [fetchJobTypes]
     );
 
     // Fetch data when Supabase client is ready
@@ -131,7 +137,7 @@ export function useJobType(): UseJobTypeReturn {
         if (isReady) {
             fetchJobTypes();
         }
-    }, [isReady, fetchJobTypes]);
+    }, [isReady]);
 
     return {
         jobTypes,

@@ -117,6 +117,7 @@ export type Database = {
                 id: string
                 is_paid: boolean
                 item_name: string
+                paid_amount: number | null
                 quantity: number
                 unit_price: number
                 updated_at: string | null
@@ -127,6 +128,7 @@ export type Database = {
                 id?: string
                 is_paid?: boolean
                 item_name: string
+                paid_amount?: number | null
                 quantity: number
                 unit_price: number
                 updated_at?: string | null
@@ -137,6 +139,7 @@ export type Database = {
                 id?: string
                 is_paid?: boolean
                 item_name?: string
+                paid_amount?: number | null
                 quantity?: number
                 unit_price?: number
                 updated_at?: string | null
@@ -184,6 +187,7 @@ export type Database = {
         user: {
             Row: {
                 clerk_id: string
+                company_logo_url: string | null
                 created_at: string | null
                 email: string
                 first_name: string | null
@@ -194,6 +198,7 @@ export type Database = {
             }
             Insert: {
                 clerk_id: string
+                company_logo_url?: string | null
                 created_at?: string | null
                 email: string
                 first_name?: string | null
@@ -204,6 +209,7 @@ export type Database = {
             }
             Update: {
                 clerk_id?: string
+                company_logo_url?: string | null
                 created_at?: string | null
                 email?: string
                 first_name?: string | null

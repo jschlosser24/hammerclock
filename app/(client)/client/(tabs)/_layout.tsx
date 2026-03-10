@@ -92,6 +92,17 @@ export default function ClientLayout() {
                         } : null,
                     }}
                 />
+                <Tabs.Screen
+                    name="invoice"
+                    options={{
+                        title: 'Invoice',
+                        tabBarIcon: ({color}) => <Ionicons name="document-text" size={24} color={color}/>,
+                        href: id ? {
+                            pathname: '/(client)/client/(tabs)/invoice',
+                            params: {id}
+                        } : null,
+                    }}
+                />
             </Tabs>
         </SafeAreaView>
     );

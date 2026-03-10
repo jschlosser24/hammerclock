@@ -14,6 +14,7 @@ interface UseUserReturn {
     fetchUser: (clerkId: string) => Promise<void>;
     insertUser: (userData: UserInsert) => Promise<User | null>;
     updateUser: (clerkId: string, userData: UserUpdate) => Promise<void>;
+    updateUserLogo: (clerkId: string, logoUrl: string) => Promise<void>;
     deleteUser: (clerkId: string) => Promise<void>;
 }
 
@@ -152,6 +153,29 @@ export function useUser(): UseUserReturn {
         [supabase]
     );
 
+    const updateUserLogo = useCallback(
+        async (clerkId: string, logoUrl: string) => {
+            try {
+                setError(null);
+
+                const {data: updatedUser, error: updateError} = await supabase
+                    .from('user')
+                    .update({company_logo_url: logoUrl})
+                    .eq('clerk_id', clerkId)
+                    .select()
+                    .single();
+
+                if (updateError) throw updateError;
+
+                setUser(updatedUser);
+            } catch (err: any) {
+                setError(err.message);
+                throw err;
+            }
+        },
+        [supabase]
+    );
+
     return {
         user,
         loading,
@@ -160,6 +184,7 @@ export function useUser(): UseUserReturn {
         fetchUser,
         insertUser,
         updateUser,
+        updateUserLogo,
         deleteUser,
     };
 }

@@ -1,4 +1,4 @@
-import {ActivityIndicator, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
+import {ActivityIndicator, Pressable, ScrollView, Text, TextInput, View, Image} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useAuth, useUser as useClerkUser} from '@clerk/clerk-expo';
 import {useEffect, useState} from "react";
@@ -8,17 +8,21 @@ import {useSnackbar} from '@/lib/SnackbarContext';
 import {Database} from "@/lib/database.types";
 import {Footer} from '@/components/Footer';
 import {Ionicons} from '@expo/vector-icons';
+import {useSupabaseClient} from '@/lib/useSupabaseClient';
+import {pickImage, uploadLogoToSupabase} from '@/lib/logoUpload';
 
 type User = Database['public']['Tables']['user']['Row'];
 
 export default function Profile() {
     const {userId} = useAuth();
     const clerkUser = useClerkUser().user;
-    const {user, loading, error, fetchUser, updateUser, isReady} = useUser();
+    const {user, loading, error, fetchUser, updateUser, updateUserLogo, isReady} = useUser();
     const {jobTypes, loading: jobTypesLoading, insertJobType, updateJobType, deleteJobType} = useJobType();
     const {showSnackbar} = useSnackbar();
+    const {client: supabase} = useSupabaseClient();
     const [saving, setSaving] = useState(false);
     const [formData, setFormData] = useState<Partial<User> | null>(null);
+    const [logoUploading, setLogoUploading] = useState(false);
 
     // ...existing code...
 
@@ -283,6 +287,33 @@ export default function Profile() {
         }
     };
 
+    // Handle logo upload
+    const handleLogoUpload = async () => {
+        try {
+            if (!userId) {
+                showSnackbar('User ID not available', 'error');
+                return;
+            }
+
+            setLogoUploading(true);
+            const image = await pickImage();
+
+            if (!image) {
+                setLogoUploading(false);
+                return; // User cancelled
+            }
+
+            const logoUrl = await uploadLogoToSupabase(image.uri, userId, supabase);
+            await updateUserLogo(userId, logoUrl);
+            showSnackbar('Logo uploaded successfully!', 'success');
+        } catch (err: any) {
+            console.error('Logo upload error:', err);
+            showSnackbar(`Failed to upload logo: ${(err as Error).message}`, 'error');
+        } finally {
+            setLogoUploading(false);
+        }
+    };
+
     if (loading) {
         return (
             <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={['top']}>
@@ -465,7 +496,7 @@ export default function Profile() {
                         )}
 
                         {/* Save Profile Button */}
-                        <View className="flex-row gap-3 mt-6">
+                        <View className="flex-row gap-3 mt-6 pb-6 border-b border-border dark:border-border-dark">
                             <Pressable
                                 onPress={handleSave}
                                 className="flex-1 py-3 rounded-lg bg-primary active:opacity-90"
@@ -474,6 +505,41 @@ export default function Profile() {
                                 <Text className="text-center font-semibold text-white">
                                     {saving ? 'Saving...' : 'Save Changes'}
                                 </Text>
+                            </Pressable>
+                        </View>
+
+                        {/* Company Logo Section */}
+                        <View className="mb-6">
+                            <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-2">
+                                Company Logo
+                            </Text>
+                            <View className="bg-muted/10 rounded-lg p-4 mb-3">
+                                {user?.company_logo_url ? (
+                                    <Image
+                                        source={{uri: user.company_logo_url}}
+                                        style={{width: '100%', height: 100}}
+                                        resizeMode="contain"
+                                    />
+                                ) : (
+                                    <View className="items-center justify-center h-24 bg-muted/20 rounded">
+                                        <Ionicons name="image" size={40} color="#9ca3af"/>
+                                        <Text className="text-sm text-muted dark:text-muted-dark mt-2">
+                                            No logo uploaded
+                                        </Text>
+                                    </View>
+                                )}
+                            </View>
+                            <Pressable
+                                onPress={handleLogoUpload}
+                                disabled={logoUploading}
+                                className="py-3 rounded-lg bg-blue-500 active:opacity-90 disabled:opacity-50"
+                            >
+                                <View className="flex-row items-center justify-center gap-2">
+                                    <Ionicons name="cloud-upload" size={18} color="#fff"/>
+                                    <Text className="text-center text-white font-semibold">
+                                        {logoUploading ? 'Uploading...' : 'Upload Logo'}
+                                    </Text>
+                                </View>
                             </Pressable>
                         </View>
                     </View>

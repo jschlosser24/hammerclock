@@ -1,9 +1,11 @@
-import {Text, View, Pressable, ActivityIndicator, Modal, ScrollView, Platform} from 'react-native';
-import {useEffect, useState, useRef} from 'react';
+import {Text, View, Pressable, ActivityIndicator, Modal, Platform} from 'react-native';
+import {useEffect, useState} from 'react';
+import {Calendar} from 'react-native-calendars';
 import {useWorkLog} from '@/hooks/useWorkLog';
 import {useJobType} from '@/hooks/useJobType';
 import {useColorScheme} from '@/components/useColorScheme';
 import {Ionicons} from '@expo/vector-icons';
+import {formatDateDisplay, getStartOfCurrentMonth, getTodayDate} from '@/lib/dateUtils';
 
 interface RevenueCardProps {
     onEdit?: () => void;
@@ -15,42 +17,15 @@ export default function RevenueCard({onEdit}: RevenueCardProps) {
     const {workLogs, loading, fetchWorkLogs, isReady} = useWorkLog();
     const {jobTypes} = useJobType();
     const [revenue, setRevenue] = useState({completed: 0, total: 0});
-    const [startDate, setStartDate] = useState(() => {
-        const now = new Date();
-        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-    });
-    const [endDate, setEndDate] = useState(() => {
-        const now = new Date();
-        return now.toISOString().split('T')[0];
-    });
+    const [startDate, setStartDate] = useState(getStartOfCurrentMonth());
+    const [endDate, setEndDate] = useState(getTodayDate());
     const [showStartPicker, setShowStartPicker] = useState(false);
     const [showEndPicker, setShowEndPicker] = useState(false);
-    const [pickerStartMonth, setPickerStartMonth] = useState(parseInt(startDate.split('-')[1]));
-    const [pickerStartYear, setPickerStartYear] = useState(parseInt(startDate.split('-')[0]));
-    const [pickerStartDay, setPickerStartDay] = useState(parseInt(startDate.split('-')[2]));
-    const [pickerEndMonth, setPickerEndMonth] = useState(parseInt(endDate.split('-')[1]));
-    const [pickerEndYear, setPickerEndYear] = useState(parseInt(endDate.split('-')[0]));
-    const [pickerEndDay, setPickerEndDay] = useState(parseInt(endDate.split('-')[2]));
-
-    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-    // Refs for Start Date Picker scrolls
-    const startMonthScrollRef = useRef<ScrollView>(null);
-    const startDayScrollRef = useRef<ScrollView>(null);
-    const startYearScrollRef = useRef<ScrollView>(null);
-
-    // Refs for End Date Picker scrolls
-    const endMonthScrollRef = useRef<ScrollView>(null);
-    const endDayScrollRef = useRef<ScrollView>(null);
-    const endYearScrollRef = useRef<ScrollView>(null);
 
     // Initial fetch when component mounts
     useEffect(() => {
         if (!isReady) return;
-        const now = new Date();
-        const start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-        const end = now.toISOString().split('T')[0];
-        fetchWorkLogs('', start, end);
+        fetchWorkLogs('', getStartOfCurrentMonth(), getTodayDate());
     }, [isReady]);
 
     // Fetch when dates change
@@ -81,59 +56,6 @@ export default function RevenueCard({onEdit}: RevenueCardProps) {
         setRevenue({completed, total});
     }, [workLogs, jobTypes]);
 
-    // Scroll to selected items in Start Date Picker
-    useEffect(() => {
-        if (!showStartPicker) return;
-
-        setTimeout(() => {
-            const monthIndex = pickerStartMonth - 1;
-            startMonthScrollRef.current?.scrollTo({
-                y: monthIndex * 36,
-                animated: true,
-            });
-
-            const dayIndex = pickerStartDay - 1;
-            startDayScrollRef.current?.scrollTo({
-                y: dayIndex * 36,
-                animated: true,
-            });
-
-            const yearIndex = Array.from({length: 10}, (_, i) => new Date().getFullYear() - 5 + i).indexOf(pickerStartYear);
-            if (yearIndex >= 0) {
-                startYearScrollRef.current?.scrollTo({
-                    y: yearIndex * 36,
-                    animated: true,
-                });
-            }
-        }, 100);
-    }, [showStartPicker, pickerStartMonth, pickerStartDay, pickerStartYear]);
-
-    // Scroll to selected items in End Date Picker
-    useEffect(() => {
-        if (!showEndPicker) return;
-
-        setTimeout(() => {
-            const monthIndex = pickerEndMonth - 1;
-            endMonthScrollRef.current?.scrollTo({
-                y: monthIndex * 36,
-                animated: true,
-            });
-
-            const dayIndex = pickerEndDay - 1;
-            endDayScrollRef.current?.scrollTo({
-                y: dayIndex * 36,
-                animated: true,
-            });
-
-            const yearIndex = Array.from({length: 10}, (_, i) => new Date().getFullYear() - 5 + i).indexOf(pickerEndYear);
-            if (yearIndex >= 0) {
-                endYearScrollRef.current?.scrollTo({
-                    y: yearIndex * 36,
-                    animated: true,
-                });
-            }
-        }, 100);
-    }, [showEndPicker, pickerEndMonth, pickerEndDay, pickerEndYear]);
 
     if (loading) {
         return (
@@ -154,12 +76,7 @@ export default function RevenueCard({onEdit}: RevenueCardProps) {
                     </Text>
                     <View className="flex-1 flex-row gap-2 items-center">
                         <Pressable
-                            onPress={() => {
-                                setPickerStartMonth(parseInt(startDate.split('-')[1]));
-                                setPickerStartYear(parseInt(startDate.split('-')[0]));
-                                setPickerStartDay(parseInt(startDate.split('-')[2]));
-                                setShowStartPicker(true);
-                            }}
+                            onPress={() => setShowStartPicker(true)}
                             className="flex-1"
                         >
                             <Text className="text-xs font-semibold text-foreground dark:text-foreground-dark mb-1">
@@ -168,18 +85,13 @@ export default function RevenueCard({onEdit}: RevenueCardProps) {
                             <View
                                 className="px-2 py-1 bg-input dark:bg-input-dark border border-border dark:border-border-dark rounded flex-row items-center justify-between">
                                 <Text className="text-xs text-foreground dark:text-foreground-dark">
-                                    {startDate}
+                                    {formatDateDisplay(startDate)}
                                 </Text>
                                 <Ionicons name="calendar" size={16} color={isDark ? '#94a3b8' : '#64748b'}/>
                             </View>
                         </Pressable>
                         <Pressable
-                            onPress={() => {
-                                setPickerEndMonth(parseInt(endDate.split('-')[1]));
-                                setPickerEndYear(parseInt(endDate.split('-')[0]));
-                                setPickerEndDay(parseInt(endDate.split('-')[2]));
-                                setShowEndPicker(true);
-                            }}
+                            onPress={() => setShowEndPicker(true)}
                             className="flex-1"
                         >
                             <Text className="text-xs font-semibold text-foreground dark:text-foreground-dark mb-1">
@@ -188,7 +100,7 @@ export default function RevenueCard({onEdit}: RevenueCardProps) {
                             <View
                                 className="px-2 py-1 bg-input dark:bg-input-dark border border-border dark:border-border-dark rounded flex-row items-center justify-between">
                                 <Text className="text-xs text-foreground dark:text-foreground-dark">
-                                    {endDate}
+                                    {formatDateDisplay(endDate)}
                                 </Text>
                                 <Ionicons name="calendar" size={16} color={isDark ? '#94a3b8' : '#64748b'}/>
                             </View>
@@ -223,110 +135,85 @@ export default function RevenueCard({onEdit}: RevenueCardProps) {
                 animationType="fade"
                 onRequestClose={() => setShowStartPicker(false)}
             >
-                <View className="flex-1 bg-black/50 items-center justify-center">
-                    <View className={`${isDark ? 'bg-card-dark' : 'bg-card'} rounded-2xl p-6 gap-4 w-4/5 max-w-md`}>
-                        <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="text-xl font-bold">
+                <Pressable
+                    onPress={() => setShowStartPicker(false)}
+                    className="flex-1 bg-black/50 items-center justify-center"
+                >
+                    <Pressable
+                        onPress={(e) => e.stopPropagation()}
+                        className={`rounded-lg p-4 m-4 w-80 ${isDark ? 'bg-gray-800' : 'bg-white'}`}
+                        style={{backgroundColor: isDark ? '#1f2937' : '#ffffff'}}
+                    >
+                        <Text className={`text-lg font-bold mb-4 ${isDark ? 'text-white' : 'text-foreground'}`}>
                             Select Start Date
                         </Text>
-
-                        <View className="flex-row gap-2 justify-center">
-                            {/* Month Picker */}
-                            <View className="flex-1 gap-2">
-                                <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
-                                      className="text-xs font-semibold text-center">
-                                    Month
-                                </Text>
-                                <ScrollView ref={startMonthScrollRef} style={{maxHeight: 150}}
-                                            showsVerticalScrollIndicator={true}>
-                                    {months.map((month, index) => (
-                                        <Pressable
-                                            key={month}
-                                            onPress={() => setPickerStartMonth(index + 1)}
-                                            className={`p-2 ${pickerStartMonth === index + 1 ? 'bg-primary' : 'bg-gray-400/20'}`}
-                                        >
-                                            <Text
-                                                style={{color: pickerStartMonth === index + 1 ? 'white' : (isDark ? '#f1f5f9' : '#0f172a')}}
-                                                className="text-center text-sm font-semibold">
-                                                {month}
-                                            </Text>
-                                        </Pressable>
-                                    ))}
-                                </ScrollView>
-                            </View>
-
-                            {/* Day Picker */}
-                            <View className="flex-1 gap-2">
-                                <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
-                                      className="text-xs font-semibold text-center">
-                                    Day
-                                </Text>
-                                <ScrollView ref={startDayScrollRef} style={{maxHeight: 150}}
-                                            showsVerticalScrollIndicator={true}>
-                                    {Array.from({length: 31}, (_, i) => i + 1).map(day => (
-                                        <Pressable
-                                            key={day}
-                                            onPress={() => setPickerStartDay(day)}
-                                            className={`p-2 ${pickerStartDay === day ? 'bg-primary' : 'bg-gray-400/20'}`}
-                                        >
-                                            <Text
-                                                style={{color: pickerStartDay === day ? 'white' : (isDark ? '#f1f5f9' : '#0f172a')}}
-                                                className="text-center text-sm font-semibold">
-                                                {day}
-                                            </Text>
-                                        </Pressable>
-                                    ))}
-                                </ScrollView>
-                            </View>
-
-                            {/* Year Picker */}
-                            <View className="flex-1 gap-2">
-                                <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
-                                      className="text-xs font-semibold text-center">
-                                    Year
-                                </Text>
-                                <ScrollView ref={startYearScrollRef} style={{maxHeight: 150}}
-                                            showsVerticalScrollIndicator={true}>
-                                    {Array.from({length: 10}, (_, i) => new Date().getFullYear() - 5 + i).map(year => (
-                                        <Pressable
-                                            key={year}
-                                            onPress={() => setPickerStartYear(year)}
-                                            className={`p-2 ${pickerStartYear === year ? 'bg-primary' : 'bg-gray-400/20'}`}
-                                        >
-                                            <Text
-                                                style={{color: pickerStartYear === year ? 'white' : (isDark ? '#f1f5f9' : '#0f172a')}}
-                                                className="text-center text-sm font-semibold">
-                                                {year}
-                                            </Text>
-                                        </Pressable>
-                                    ))}
-                                </ScrollView>
-                            </View>
-                        </View>
-
-                        <View className="flex-row gap-2">
-                            <Pressable
-                                onPress={() => setShowStartPicker(false)}
-                                className="flex-1 px-4 py-2 rounded-lg bg-gray-400/20 active:opacity-80"
-                            >
-                                <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
-                                      className="text-center font-semibold">
-                                    Cancel
-                                </Text>
-                            </Pressable>
-                            <Pressable
-                                onPress={() => {
-                                    setStartDate(`${pickerStartYear}-${String(pickerStartMonth).padStart(2, '0')}-${String(pickerStartDay).padStart(2, '0')}`);
-                                    setShowStartPicker(false);
-                                }}
-                                className="flex-1 px-4 py-2 rounded-lg bg-primary active:opacity-80"
-                            >
-                                <Text className="text-center text-white font-semibold">
-                                    Apply
-                                </Text>
-                            </Pressable>
-                        </View>
-                    </View>
-                </View>
+                        <Calendar
+                            current={startDate}
+                            onDayPress={(day) => {
+                                setStartDate(day.dateString);
+                                setShowStartPicker(false);
+                            }}
+                            markedDates={{
+                                [startDate]: {
+                                    selected: true,
+                                    selectedColor: '#059669',
+                                    selectedTextColor: '#ffffff',
+                                }
+                            }}
+                            theme={isDark ? {
+                                backgroundColor: '#1e293b',
+                                calendarBackground: '#1e293b',
+                                textSectionTitleColor: '#f1f5f9',
+                                textSectionTitleDisabledColor: '#64748b',
+                                selectedDayBackgroundColor: '#059669',
+                                selectedDayTextColor: '#ffffff',
+                                todayTextColor: '#10b981',
+                                dayTextColor: '#f1f5f9',
+                                textDisabledColor: '#64748b',
+                                dotColor: '#10b981',
+                                selectedDotColor: '#ffffff',
+                                arrowColor: '#059669',
+                                disabledArrowColor: '#64748b',
+                                monthTextColor: '#f1f5f9',
+                                indicatorColor: '#059669',
+                                textDayFontFamily: 'System',
+                                textMonthFontFamily: 'System',
+                                textDayHeaderFontFamily: 'System',
+                                textDayFontSize: 16,
+                                textMonthFontSize: 16,
+                                textDayHeaderFontSize: 13,
+                            } : {
+                                backgroundColor: '#ffffff',
+                                calendarBackground: '#ffffff',
+                                textSectionTitleColor: '#0f172a',
+                                textSectionTitleDisabledColor: '#d1d5db',
+                                selectedDayBackgroundColor: '#059669',
+                                selectedDayTextColor: '#ffffff',
+                                todayTextColor: '#10b981',
+                                dayTextColor: '#0f172a',
+                                textDisabledColor: '#d1d5db',
+                                dotColor: '#10b981',
+                                selectedDotColor: '#ffffff',
+                                arrowColor: '#059669',
+                                disabledArrowColor: '#d1d5db',
+                                monthTextColor: '#0f172a',
+                                indicatorColor: '#059669',
+                                textDayFontFamily: 'System',
+                                textMonthFontFamily: 'System',
+                                textDayHeaderFontFamily: 'System',
+                                textDayFontSize: 16,
+                                textMonthFontSize: 16,
+                                textDayHeaderFontSize: 13,
+                            }}
+                        />
+                        <Pressable
+                            onPress={() => setShowStartPicker(false)}
+                            className="mt-4 bg-primary rounded-lg p-3 items-center"
+                        >
+                            <Text className="text-white font-semibold">Done</Text>
+                        </Pressable>
+                    </Pressable>
+                </Pressable>
             </Modal>
 
             {/* End Date Picker Modal */}
@@ -336,110 +223,85 @@ export default function RevenueCard({onEdit}: RevenueCardProps) {
                 animationType="fade"
                 onRequestClose={() => setShowEndPicker(false)}
             >
-                <View className="flex-1 bg-black/50 items-center justify-center">
-                    <View className={`${isDark ? 'bg-card-dark' : 'bg-card'} rounded-2xl p-6 gap-4 w-4/5 max-w-md`}>
-                        <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="text-xl font-bold">
+                <Pressable
+                    onPress={() => setShowEndPicker(false)}
+                    className="flex-1 bg-black/50 items-center justify-center"
+                >
+                    <Pressable
+                        onPress={(e) => e.stopPropagation()}
+                        className={`rounded-lg p-4 m-4 w-80 ${isDark ? 'bg-gray-800' : 'bg-white'}`}
+                        style={{backgroundColor: isDark ? '#1f2937' : '#ffffff'}}
+                    >
+                        <Text className={`text-lg font-bold mb-4 ${isDark ? 'text-white' : 'text-foreground'}`}>
                             Select End Date
                         </Text>
-
-                        <View className="flex-row gap-2 justify-center">
-                            {/* Month Picker */}
-                            <View className="flex-1 gap-2">
-                                <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
-                                      className="text-xs font-semibold text-center">
-                                    Month
-                                </Text>
-                                <ScrollView ref={endMonthScrollRef} style={{maxHeight: 150}}
-                                            showsVerticalScrollIndicator={true}>
-                                    {months.map((month, index) => (
-                                        <Pressable
-                                            key={month}
-                                            onPress={() => setPickerEndMonth(index + 1)}
-                                            className={`p-2 ${pickerEndMonth === index + 1 ? 'bg-primary' : 'bg-gray-400/20'}`}
-                                        >
-                                            <Text
-                                                style={{color: pickerEndMonth === index + 1 ? 'white' : (isDark ? '#f1f5f9' : '#0f172a')}}
-                                                className="text-center text-sm font-semibold">
-                                                {month}
-                                            </Text>
-                                        </Pressable>
-                                    ))}
-                                </ScrollView>
-                            </View>
-
-                            {/* Day Picker */}
-                            <View className="flex-1 gap-2">
-                                <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
-                                      className="text-xs font-semibold text-center">
-                                    Day
-                                </Text>
-                                <ScrollView ref={endDayScrollRef} style={{maxHeight: 150}}
-                                            showsVerticalScrollIndicator={true}>
-                                    {Array.from({length: 31}, (_, i) => i + 1).map(day => (
-                                        <Pressable
-                                            key={day}
-                                            onPress={() => setPickerEndDay(day)}
-                                            className={`p-2 ${pickerEndDay === day ? 'bg-primary' : 'bg-gray-400/20'}`}
-                                        >
-                                            <Text
-                                                style={{color: pickerEndDay === day ? 'white' : (isDark ? '#f1f5f9' : '#0f172a')}}
-                                                className="text-center text-sm font-semibold">
-                                                {day}
-                                            </Text>
-                                        </Pressable>
-                                    ))}
-                                </ScrollView>
-                            </View>
-
-                            {/* Year Picker */}
-                            <View className="flex-1 gap-2">
-                                <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
-                                      className="text-xs font-semibold text-center">
-                                    Year
-                                </Text>
-                                <ScrollView ref={endYearScrollRef} style={{maxHeight: 150}}
-                                            showsVerticalScrollIndicator={true}>
-                                    {Array.from({length: 10}, (_, i) => new Date().getFullYear() - 5 + i).map(year => (
-                                        <Pressable
-                                            key={year}
-                                            onPress={() => setPickerEndYear(year)}
-                                            className={`p-2 ${pickerEndYear === year ? 'bg-primary' : 'bg-gray-400/20'}`}
-                                        >
-                                            <Text
-                                                style={{color: pickerEndYear === year ? 'white' : (isDark ? '#f1f5f9' : '#0f172a')}}
-                                                className="text-center text-sm font-semibold">
-                                                {year}
-                                            </Text>
-                                        </Pressable>
-                                    ))}
-                                </ScrollView>
-                            </View>
-                        </View>
-
-                        <View className="flex-row gap-2">
-                            <Pressable
-                                onPress={() => setShowEndPicker(false)}
-                                className="flex-1 px-4 py-2 rounded-lg bg-gray-400/20 active:opacity-80"
-                            >
-                                <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
-                                      className="text-center font-semibold">
-                                    Cancel
-                                </Text>
-                            </Pressable>
-                            <Pressable
-                                onPress={() => {
-                                    setEndDate(`${pickerEndYear}-${String(pickerEndMonth).padStart(2, '0')}-${String(pickerEndDay).padStart(2, '0')}`);
-                                    setShowEndPicker(false);
-                                }}
-                                className="flex-1 px-4 py-2 rounded-lg bg-primary active:opacity-80"
-                            >
-                                <Text className="text-center text-white font-semibold">
-                                    Apply
-                                </Text>
-                            </Pressable>
-                        </View>
-                    </View>
-                </View>
+                        <Calendar
+                            current={endDate}
+                            onDayPress={(day) => {
+                                setEndDate(day.dateString);
+                                setShowEndPicker(false);
+                            }}
+                            markedDates={{
+                                [endDate]: {
+                                    selected: true,
+                                    selectedColor: '#059669',
+                                    selectedTextColor: '#ffffff',
+                                }
+                            }}
+                            theme={isDark ? {
+                                backgroundColor: '#1e293b',
+                                calendarBackground: '#1e293b',
+                                textSectionTitleColor: '#f1f5f9',
+                                textSectionTitleDisabledColor: '#64748b',
+                                selectedDayBackgroundColor: '#059669',
+                                selectedDayTextColor: '#ffffff',
+                                todayTextColor: '#10b981',
+                                dayTextColor: '#f1f5f9',
+                                textDisabledColor: '#64748b',
+                                dotColor: '#10b981',
+                                selectedDotColor: '#ffffff',
+                                arrowColor: '#059669',
+                                disabledArrowColor: '#64748b',
+                                monthTextColor: '#f1f5f9',
+                                indicatorColor: '#059669',
+                                textDayFontFamily: 'System',
+                                textMonthFontFamily: 'System',
+                                textDayHeaderFontFamily: 'System',
+                                textDayFontSize: 16,
+                                textMonthFontSize: 16,
+                                textDayHeaderFontSize: 13,
+                            } : {
+                                backgroundColor: '#ffffff',
+                                calendarBackground: '#ffffff',
+                                textSectionTitleColor: '#0f172a',
+                                textSectionTitleDisabledColor: '#d1d5db',
+                                selectedDayBackgroundColor: '#059669',
+                                selectedDayTextColor: '#ffffff',
+                                todayTextColor: '#10b981',
+                                dayTextColor: '#0f172a',
+                                textDisabledColor: '#d1d5db',
+                                dotColor: '#10b981',
+                                selectedDotColor: '#ffffff',
+                                arrowColor: '#059669',
+                                disabledArrowColor: '#d1d5db',
+                                monthTextColor: '#0f172a',
+                                indicatorColor: '#059669',
+                                textDayFontFamily: 'System',
+                                textMonthFontFamily: 'System',
+                                textDayHeaderFontFamily: 'System',
+                                textDayFontSize: 16,
+                                textMonthFontSize: 16,
+                                textDayHeaderFontSize: 13,
+                            }}
+                        />
+                        <Pressable
+                            onPress={() => setShowEndPicker(false)}
+                            className="mt-4 bg-primary rounded-lg p-3 items-center"
+                        >
+                            <Text className="text-white font-semibold">Done</Text>
+                        </Pressable>
+                    </Pressable>
+                </Pressable>
             </Modal>
         </>
     );

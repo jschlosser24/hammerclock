@@ -1,11 +1,13 @@
 import {ScrollView, Text, View, Pressable, Platform, Modal} from 'react-native';
-import {useEffect, useState, useCallback, useRef} from 'react';
+import {useEffect, useState, useCallback} from 'react';
 import {useRouter} from 'expo-router';
+import {Calendar} from 'react-native-calendars';
 import {useWorkLog} from '@/hooks/useWorkLog';
 import {useClient} from '@/hooks/useClient';
 import {useColorScheme} from '@/components/useColorScheme';
 import {Ionicons} from '@expo/vector-icons';
 import {Database} from '@/lib/database.types';
+import {formatDateDisplay, getTodayDate} from '@/lib/dateUtils';
 
 type WorkLog = Database['public']['Tables']['work_log']['Row'];
 type JobType = Database['public']['Tables']['job_type']['Row'];
@@ -38,14 +40,6 @@ export default function TodoCard({onEdit, workLogs, jobTypes, clients: propClien
     const [todayLogs, setTodayLogs] = useState<WorkLog[]>([]);
     const [saving, setSaving] = useState(false);
     const [showDatePicker, setShowDatePicker] = useState(false);
-    const [pickerMonth, setPickerMonth] = useState(parseInt(selectedDate.split('-')[1]));
-    const [pickerDay, setPickerDay] = useState(parseInt(selectedDate.split('-')[2]));
-    const [pickerYear, setPickerYear] = useState(parseInt(selectedDate.split('-')[0]));
-
-    // Refs for date picker scrollviews
-    const monthScrollRef = useRef<ScrollView>(null);
-    const dayScrollRef = useRef<ScrollView>(null);
-    const yearScrollRef = useRef<ScrollView>(null);
 
     // Filter for logs on selected date
     useEffect(() => {
@@ -53,33 +47,6 @@ export default function TodoCard({onEdit, workLogs, jobTypes, clients: propClien
         setTodayLogs(logsForDate);
     }, [workLogs, selectedDate]);
 
-    // Scroll date picker to selected items
-    useEffect(() => {
-        if (!showDatePicker) return;
-
-        setTimeout(() => {
-            // Scroll month to selected month
-            monthScrollRef.current?.scrollTo({
-                y: (pickerMonth - 1) * 36,
-                animated: true,
-            });
-
-            // Scroll day to selected day
-            dayScrollRef.current?.scrollTo({
-                y: (pickerDay - 1) * 36,
-                animated: true,
-            });
-
-            // Scroll year to selected year
-            const yearIndex = Array.from({length: 10}, (_, i) => new Date().getFullYear() - 5 + i).indexOf(pickerYear);
-            if (yearIndex >= 0) {
-                yearScrollRef.current?.scrollTo({
-                    y: yearIndex * 36,
-                    animated: true,
-                });
-            }
-        }, 100);
-    }, [showDatePicker, pickerMonth, pickerDay, pickerYear]);
 
     // Group todos by client
     const groupedByClient = useCallback(() => {
@@ -111,31 +78,9 @@ export default function TodoCard({onEdit, workLogs, jobTypes, clients: propClien
     };
 
     const handleOpenDatePicker = () => {
-        setPickerMonth(parseInt(selectedDate.split('-')[1]));
-        setPickerDay(parseInt(selectedDate.split('-')[2]));
-        setPickerYear(parseInt(selectedDate.split('-')[0]));
         setShowDatePicker(true);
     };
 
-    const handleApplyDate = () => {
-        // Validate the date is valid before applying
-        const year = pickerYear;
-        const month = pickerMonth;
-        const day = pickerDay;
-
-        // Create a date object to validate it's a valid date
-        const dateObj = new Date(year, month - 1, day);
-
-        // Check if the date is valid (day didn't overflow to next month)
-        if (dateObj.getMonth() !== month - 1) {
-            // Invalid day for this month, don't apply
-            return;
-        }
-
-        const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        setSelectedDate(dateStr);
-        setShowDatePicker(false);
-    };
 
     const handleToggleComplete = async (logId: string, currentStatus: boolean) => {
         try {
@@ -308,104 +253,85 @@ export default function TodoCard({onEdit, workLogs, jobTypes, clients: propClien
                 animationType="fade"
                 onRequestClose={() => setShowDatePicker(false)}
             >
-                <View className="flex-1 bg-black/50 items-center justify-center px-4">
-                    <View className={`${isDark ? 'bg-card-dark' : 'bg-card'} w-full rounded-2xl p-6 max-w-md`}>
-                        <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="text-xl font-bold mb-6">
+                <Pressable
+                    onPress={() => setShowDatePicker(false)}
+                    className="flex-1 bg-black/50 items-center justify-center"
+                >
+                    <Pressable
+                        onPress={(e) => e.stopPropagation()}
+                        className={`rounded-lg p-4 m-4 w-80 ${isDark ? 'bg-gray-800' : 'bg-white'}`}
+                        style={{backgroundColor: isDark ? '#1f2937' : '#ffffff'}}
+                    >
+                        <Text className={`text-lg font-bold mb-4 ${isDark ? 'text-white' : 'text-foreground'}`}>
                             Select Date
                         </Text>
-
-                        <View className="flex-row gap-2 justify-center mb-6">
-                            {/* Month Picker */}
-                            <View className="flex-1">
-                                <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
-                                      className="text-xs font-semibold text-center mb-2">
-                                    Month
-                                </Text>
-                                <ScrollView ref={monthScrollRef} style={{maxHeight: 150}}>
-                                    {Array.from({length: 12}, (_, i) => i + 1).map(month => (
-                                        <Pressable
-                                            key={month}
-                                            onPress={() => setPickerMonth(month)}
-                                            className={`p-2 ${pickerMonth === month ? 'bg-primary' : 'bg-gray-400/20'}`}
-                                        >
-                                            <Text
-                                                style={{color: pickerMonth === month ? 'white' : (isDark ? '#f1f5f9' : '#0f172a')}}
-                                                className="text-center text-sm font-semibold">
-                                                {new Date(2024, month - 1, 1).toLocaleDateString('en-US', {month: 'short'})}
-                                            </Text>
-                                        </Pressable>
-                                    ))}
-                                </ScrollView>
-                            </View>
-
-                            {/* Day Picker */}
-                            <View className="flex-1">
-                                <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
-                                      className="text-xs font-semibold text-center mb-2">
-                                    Day
-                                </Text>
-                                <ScrollView ref={dayScrollRef} style={{maxHeight: 150}}>
-                                    {Array.from({length: 31}, (_, i) => i + 1).map(day => (
-                                        <Pressable
-                                            key={day}
-                                            onPress={() => setPickerDay(day)}
-                                            className={`p-2 ${pickerDay === day ? 'bg-primary' : 'bg-gray-400/20'}`}
-                                        >
-                                            <Text
-                                                style={{color: pickerDay === day ? 'white' : (isDark ? '#f1f5f9' : '#0f172a')}}
-                                                className="text-center text-sm font-semibold">
-                                                {day}
-                                            </Text>
-                                        </Pressable>
-                                    ))}
-                                </ScrollView>
-                            </View>
-
-                            {/* Year Picker */}
-                            <View className="flex-1">
-                                <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
-                                      className="text-xs font-semibold text-center mb-2">
-                                    Year
-                                </Text>
-                                <ScrollView ref={yearScrollRef} style={{maxHeight: 150}}>
-                                    {Array.from({length: 10}, (_, i) => new Date().getFullYear() - 5 + i).map(year => (
-                                        <Pressable
-                                            key={year}
-                                            onPress={() => setPickerYear(year)}
-                                            className={`p-2 ${pickerYear === year ? 'bg-primary' : 'bg-gray-400/20'}`}
-                                        >
-                                            <Text
-                                                style={{color: pickerYear === year ? 'white' : (isDark ? '#f1f5f9' : '#0f172a')}}
-                                                className="text-center text-sm font-semibold">
-                                                {year}
-                                            </Text>
-                                        </Pressable>
-                                    ))}
-                                </ScrollView>
-                            </View>
-                        </View>
-
-                        <View className="flex-row gap-2">
-                            <Pressable
-                                onPress={() => setShowDatePicker(false)}
-                                className={`flex-1 px-4 py-2 rounded-lg ${isDark ? 'bg-gray-600' : 'bg-gray-300'}`}
-                            >
-                                <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
-                                      className="text-center font-semibold text-sm">
-                                    Cancel
-                                </Text>
-                            </Pressable>
-                            <Pressable
-                                onPress={handleApplyDate}
-                                className="flex-1 px-4 py-2 rounded-lg bg-primary active:opacity-80"
-                            >
-                                <Text className="text-center text-white font-semibold text-sm">
-                                    Apply
-                                </Text>
-                            </Pressable>
-                        </View>
-                    </View>
-                </View>
+                        <Calendar
+                            current={selectedDate}
+                            onDayPress={(day) => {
+                                setSelectedDate(day.dateString);
+                                setShowDatePicker(false);
+                            }}
+                            markedDates={{
+                                [selectedDate]: {
+                                    selected: true,
+                                    selectedColor: '#059669',
+                                    selectedTextColor: '#ffffff',
+                                }
+                            }}
+                            theme={isDark ? {
+                                backgroundColor: '#1e293b',
+                                calendarBackground: '#1e293b',
+                                textSectionTitleColor: '#f1f5f9',
+                                textSectionTitleDisabledColor: '#64748b',
+                                selectedDayBackgroundColor: '#059669',
+                                selectedDayTextColor: '#ffffff',
+                                todayTextColor: '#10b981',
+                                dayTextColor: '#f1f5f9',
+                                textDisabledColor: '#64748b',
+                                dotColor: '#10b981',
+                                selectedDotColor: '#ffffff',
+                                arrowColor: '#059669',
+                                disabledArrowColor: '#64748b',
+                                monthTextColor: '#f1f5f9',
+                                indicatorColor: '#059669',
+                                textDayFontFamily: 'System',
+                                textMonthFontFamily: 'System',
+                                textDayHeaderFontFamily: 'System',
+                                textDayFontSize: 16,
+                                textMonthFontSize: 16,
+                                textDayHeaderFontSize: 13,
+                            } : {
+                                backgroundColor: '#ffffff',
+                                calendarBackground: '#ffffff',
+                                textSectionTitleColor: '#0f172a',
+                                textSectionTitleDisabledColor: '#d1d5db',
+                                selectedDayBackgroundColor: '#059669',
+                                selectedDayTextColor: '#ffffff',
+                                todayTextColor: '#10b981',
+                                dayTextColor: '#0f172a',
+                                textDisabledColor: '#d1d5db',
+                                dotColor: '#10b981',
+                                selectedDotColor: '#ffffff',
+                                arrowColor: '#059669',
+                                disabledArrowColor: '#d1d5db',
+                                monthTextColor: '#0f172a',
+                                indicatorColor: '#059669',
+                                textDayFontFamily: 'System',
+                                textMonthFontFamily: 'System',
+                                textDayHeaderFontFamily: 'System',
+                                textDayFontSize: 16,
+                                textMonthFontSize: 16,
+                                textDayHeaderFontSize: 13,
+                            }}
+                        />
+                        <Pressable
+                            onPress={() => setShowDatePicker(false)}
+                            className="mt-4 bg-primary rounded-lg p-3 items-center"
+                        >
+                            <Text className="text-white font-semibold">Done</Text>
+                        </Pressable>
+                    </Pressable>
+                </Pressable>
             </Modal>
         </View>
     );

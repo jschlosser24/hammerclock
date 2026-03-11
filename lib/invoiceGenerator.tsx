@@ -78,6 +78,237 @@ function formatDate(dateString: string): string {
  * Generate consistent HTML for invoices that works on all platforms
  */
 function generateInvoiceHTML(options: InvoiceGenerationOptions): string {
+    const {client, user, items, total, invoiceNumber, invoiceDate, dueDate, format} = options;
+
+    // Call the appropriate format generator
+    if (format === 'format-a') {
+        return generateClassicInvoiceHTML(options);
+    } else {
+        return generateProfessionalInvoiceHTML(options);
+    }
+}
+
+/**
+ * Generate Classic Invoice HTML (format-a)
+ * Simple and clean layout
+ */
+function generateClassicInvoiceHTML(options: InvoiceGenerationOptions): string {
+    const {client, user, items, total, invoiceNumber, invoiceDate, dueDate} = options;
+
+    const logoImg = user.company_logo_url
+        ? `<img src="${user.company_logo_url}" style="max-width: 150px; height: auto; margin-bottom: 15px;" alt="Logo" />`
+        : '';
+
+    // Split items into work and material
+    const workItems = items.filter(item => item.type === 'work');
+    const materialItems = items.filter(item => item.type === 'material');
+
+    const allItems = [...workItems, ...materialItems];
+
+    const itemsHTML = allItems
+        .map(
+            (item) => `
+        <tr>
+            <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: left; font-size: 10pt;">${item.description}</td>
+            <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: right; font-size: 10pt;">${formatCurrency(item.total)}</td>
+        </tr>
+    `
+        )
+        .join('');
+
+    return `
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Invoice ${invoiceNumber}</title>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+            
+            body {
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                font-size: 11pt;
+                line-height: 1.6;
+                color: #333;
+            }
+            
+            .container {
+                max-width: 8.5in;
+                margin: 0 auto;
+                padding: 0.5in;
+                background: white;
+            }
+            
+            .header {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+                margin-bottom: 1.5rem;
+                border-bottom: 2px solid #047857;
+                padding-bottom: 0.5rem;
+            }
+            
+            .company-section {
+                flex: 1;
+            }
+            
+            .company-name {
+                font-size: 16pt;
+                font-weight: bold;
+                margin-top: 0.5rem;
+            }
+            
+            .invoice-header-right {
+                text-align: right;
+            }
+            
+            .invoice-number {
+                font-size: 14pt;
+                font-weight: bold;
+                margin-bottom: 0.5rem;
+            }
+            
+            .invoice-date {
+                font-size: 10pt;
+                color: #666;
+            }
+            
+            .billing-info {
+                margin-bottom: 1.5rem;
+            }
+            
+            .billing-label {
+                font-weight: bold;
+                font-size: 10pt;
+                margin-bottom: 0.25rem;
+                text-transform: uppercase;
+            }
+            
+            .billing-details {
+                font-size: 10pt;
+                line-height: 1.6;
+            }
+            
+            table {
+                width: 100%;
+                border-collapse: collapse;
+                margin: 1.5rem 0;
+            }
+            
+            th {
+                background-color: #047857;
+                padding: 10px;
+                text-align: left;
+                font-weight: bold;
+                color: #fff;
+                font-size: 10pt;
+            }
+            
+            .totals-section {
+                margin-top: 1.5rem;
+                display: flex;
+                justify-content: flex-end;
+            }
+            
+            .totals-box {
+                width: 250px;
+            }
+            
+            .total-row {
+                display: flex;
+                justify-content: space-between;
+                padding: 8px 0;
+                border-bottom: 1px solid #ddd;
+                font-size: 10pt;
+            }
+            
+            .final-total {
+                display: flex;
+                justify-content: space-between;
+                padding: 10px 0;
+                margin-top: 8px;
+                border-top: 2px solid #047857;
+                font-weight: bold;
+                font-size: 12pt;
+            }
+            
+            @media print {
+                body {
+                    margin: 0;
+                    padding: 0;
+                }
+                .container {
+                    margin: 0;
+                    padding: 0.5in;
+                    max-width: 100%;
+                }
+            }
+            
+            @page {
+                size: letter;
+                margin: 0.5in;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="header">
+                <div class="company-section">
+                    ${logoImg}
+                    <div class="company-name">${user.first_name} ${user.last_name}</div>
+                </div>
+                <div class="invoice-header-right">
+                    <div class="invoice-number">INVOICE #${invoiceNumber}</div>
+                    <div class="invoice-date">Date: ${formatDate(invoiceDate)}</div>
+                    <div class="invoice-date">Due: ${formatDate(dueDate)}</div>
+                </div>
+            </div>
+
+            <div class="billing-info">
+                <div class="billing-label">Bill To</div>
+                <div class="billing-details">
+                    <div>${client.first_name} ${client.last_name}</div>
+                    ${client.email ? `<div>${client.email}</div>` : ''}
+                    ${client.phone ? `<div>${client.phone}</div>` : ''}
+                </div>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th style="text-align: left;">Description</th>
+                        <th style="text-align: right;">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${itemsHTML}
+                </tbody>
+            </table>
+
+            <div class="totals-section">
+                <div class="totals-box">
+                    <div class="final-total">
+                        <span>Total:</span>
+                        <span>${formatCurrency(total)}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </body>
+    </html>
+    `;
+}
+
+/**
+ * Generate Professional Invoice HTML (format-b)
+ * Detailed layout with client info
+ */
+function generateProfessionalInvoiceHTML(options: InvoiceGenerationOptions): string {
     const {client, user, items, total, invoiceNumber, invoiceDate, dueDate} = options;
 
     const logoImg = user.company_logo_url

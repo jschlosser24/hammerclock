@@ -2,7 +2,6 @@ import {ActivityIndicator, Pressable, ScrollView, Text, TextInput, View, Platfor
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useFocusEffect} from 'expo-router';
 import {useCallback, useEffect, useState, useMemo, useRef} from "react";
-import {Database} from '@/lib/database.types';
 import {DataTable} from "@/components/utils/DataTable";
 import {Ionicons} from '@expo/vector-icons';
 import {useColorScheme} from "@/components/useColorScheme";
@@ -12,10 +11,6 @@ import {useWorkLog} from '@/hooks/useWorkLog';
 import {useJobType} from '@/hooks/useJobType';
 import {useSnackbar} from '@/lib/SnackbarContext';
 import {Footer} from '@/components/Footer';
-
-type Client = Database['public']['Tables']['client']['Row'];
-type WorkLog = Database['public']['Tables']['work_log']['Row'];
-type JobType = Database['public']['Tables']['job_type']['Row'];
 
 interface AnalyticsClient {
     id: string;

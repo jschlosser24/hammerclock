@@ -6,10 +6,12 @@ import {
     Pressable,
     ActivityIndicator,
     Platform,
+    Modal,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useLocalSearchParams} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
+import {Calendar} from 'react-native-calendars';
 import {useInvoice, InvoiceItem} from '@/hooks/useInvoice';
 import {useInvoiceSelection} from '@/hooks/useInvoiceSelection';
 import {useClient} from '@/hooks/useClient';
@@ -24,11 +26,16 @@ import {
     InvoiceFormat,
 } from '@/lib/invoiceGenerator';
 import {useSnackbar} from '@/lib/SnackbarContext';
+import {useColorScheme} from '@/components/useColorScheme';
+import {formatDateDisplay} from '@/lib/dateUtils';
 
 export default function InvoiceTab() {
     const {id: clientId} = useLocalSearchParams<{ id: string }>();
     const {userId} = useAuth();
     const {showSnackbar} = useSnackbar();
+    const colorScheme = useColorScheme();
+    const isDark = colorScheme === 'dark';
+
 
     // Data fetching hooks
     const {client, isReady: clientReady, fetchClientById} = useClient();
@@ -50,6 +57,8 @@ export default function InvoiceTab() {
     const [selectAllWorkLogs, setSelectAllWorkLogs] = useState(true);
     const [selectAllMaterials, setSelectAllMaterials] = useState(true);
     const [invoiceItems, setInvoiceItems] = useState<InvoiceItem[]>([]);
+    const [showStartDatePicker, setShowStartDatePicker] = useState(false);
+    const [showEndDatePicker, setShowEndDatePicker] = useState(false);
 
     // Fetch client data when client ID changes
     useEffect(() => {
@@ -182,72 +191,352 @@ export default function InvoiceTab() {
                     <Text className="text-lg font-bold text-foreground dark:text-foreground-dark mb-4">
                         Invoice Period
                     </Text>
-                    <View className="bg-card dark:bg-card-dark rounded-lg p-4 mb-4">
-                        <View className="mb-3">
-                            <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-2">
+                    <View className="flex-row gap-3 mb-6">
+                        {/* Start Date Picker */}
+                        <Pressable
+                            onPress={() => setShowStartDatePicker(true)}
+                            className="flex-1 bg-card dark:bg-card-dark rounded-lg p-4 border border-border dark:border-border-dark active:opacity-70"
+                        >
+                            <Text className="text-xs font-semibold text-muted dark:text-muted-dark mb-2">
                                 Start Date
                             </Text>
-                            <Pressable className="bg-muted/20 rounded p-3">
-                                <Text className="text-foreground dark:text-foreground-dark">
-                                    {new Date(startDate).toLocaleDateString()}
+                            <View className="flex-row items-center justify-between">
+                                <Text className="text-foreground dark:text-foreground-dark font-semibold">
+                                    {formatDateDisplay(startDate)}
                                 </Text>
-                            </Pressable>
-                        </View>
-                        <View>
-                            <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-2">
+                                <Ionicons
+                                    name="calendar"
+                                    size={20}
+                                    color="#059669"
+                                />
+                            </View>
+                        </Pressable>
+
+                        {/* End Date Picker */}
+                        <Pressable
+                            onPress={() => setShowEndDatePicker(true)}
+                            className="flex-1 bg-card dark:bg-card-dark rounded-lg p-4 border border-border dark:border-border-dark active:opacity-70"
+                        >
+                            <Text className="text-xs font-semibold text-muted dark:text-muted-dark mb-2">
                                 End Date
                             </Text>
-                            <Pressable className="bg-muted/20 rounded p-3">
-                                <Text className="text-foreground dark:text-foreground-dark">
-                                    {new Date(endDate).toLocaleDateString()}
+                            <View className="flex-row items-center justify-between">
+                                <Text className="text-foreground dark:text-foreground-dark font-semibold">
+                                    {formatDateDisplay(endDate)}
                                 </Text>
-                            </Pressable>
-                        </View>
+                                <Ionicons
+                                    name="calendar"
+                                    size={20}
+                                    color="#059669"
+                                />
+                            </View>
+                        </Pressable>
                     </View>
+
+                    {/* Start Date Picker Modal */}
+                    <Modal
+                        visible={showStartDatePicker}
+                        transparent
+                        animationType="fade"
+                        onRequestClose={() => setShowStartDatePicker(false)}
+                    >
+                        <Pressable
+                            onPress={() => setShowStartDatePicker(false)}
+                            className="flex-1 bg-black/50 items-center justify-center"
+                            style={{backgroundColor: 'rgba(0, 0, 0, 0.5)'}}
+                        >
+                            <Pressable
+                                onPress={(e) => e.stopPropagation()}
+                                className={`rounded-lg p-4 m-4 w-80 ${isDark ? 'bg-gray-800' : 'bg-white'}`}
+                                style={{backgroundColor: isDark ? '#1f2937' : '#ffffff'}}
+                            >
+                                <Text className={`text-lg font-bold mb-4 ${isDark ? 'text-white' : 'text-foreground'}`}>
+                                    Select Start Date
+                                </Text>
+                                <Calendar
+                                    current={startDate}
+                                    onDayPress={(day) => {
+                                        setStartDate(day.dateString);
+                                        setShowStartDatePicker(false);
+                                    }}
+                                    markedDates={{
+                                        [startDate]: {
+                                            selected: true,
+                                            selectedColor: '#059669',
+                                            selectedTextColor: '#ffffff',
+                                        }
+                                    }}
+                                    theme={isDark ? {
+                                        backgroundColor: '#1e293b',
+                                        calendarBackground: '#1e293b',
+                                        textSectionTitleColor: '#f1f5f9',
+                                        textSectionTitleDisabledColor: '#64748b',
+                                        selectedDayBackgroundColor: '#059669',
+                                        selectedDayTextColor: '#ffffff',
+                                        todayTextColor: '#10b981',
+                                        dayTextColor: '#f1f5f9',
+                                        textDisabledColor: '#64748b',
+                                        dotColor: '#10b981',
+                                        selectedDotColor: '#ffffff',
+                                        arrowColor: '#059669',
+                                        disabledArrowColor: '#64748b',
+                                        monthTextColor: '#f1f5f9',
+                                        indicatorColor: '#059669',
+                                        textDayFontFamily: 'System',
+                                        textMonthFontFamily: 'System',
+                                        textDayHeaderFontFamily: 'System',
+                                        textDayFontSize: 16,
+                                        textMonthFontSize: 16,
+                                        textDayHeaderFontSize: 13,
+                                    } : {
+                                        backgroundColor: '#ffffff',
+                                        calendarBackground: '#ffffff',
+                                        textSectionTitleColor: '#0f172a',
+                                        textSectionTitleDisabledColor: '#d1d5db',
+                                        selectedDayBackgroundColor: '#059669',
+                                        selectedDayTextColor: '#ffffff',
+                                        todayTextColor: '#10b981',
+                                        dayTextColor: '#0f172a',
+                                        textDisabledColor: '#d1d5db',
+                                        dotColor: '#10b981',
+                                        selectedDotColor: '#ffffff',
+                                        arrowColor: '#059669',
+                                        disabledArrowColor: '#d1d5db',
+                                        monthTextColor: '#0f172a',
+                                        indicatorColor: '#059669',
+                                        textDayFontFamily: 'System',
+                                        textMonthFontFamily: 'System',
+                                        textDayHeaderFontFamily: 'System',
+                                        textDayFontSize: 16,
+                                        textMonthFontSize: 16,
+                                        textDayHeaderFontSize: 13,
+                                    }}
+                                />
+                                <Pressable
+                                    onPress={() => setShowStartDatePicker(false)}
+                                    className="mt-4 bg-primary rounded-lg p-3 items-center"
+                                >
+                                    <Text className="text-white font-semibold">Done</Text>
+                                </Pressable>
+                            </Pressable>
+                        </Pressable>
+                    </Modal>
+
+                    {/* End Date Picker Modal */}
+                    <Modal
+                        visible={showEndDatePicker}
+                        transparent
+                        animationType="fade"
+                        onRequestClose={() => setShowEndDatePicker(false)}
+                    >
+                        <Pressable
+                            onPress={() => setShowEndDatePicker(false)}
+                            className="flex-1 bg-black/50 items-center justify-center"
+                            style={{backgroundColor: 'rgba(0, 0, 0, 0.5)'}}
+                        >
+                            <Pressable
+                                onPress={(e) => e.stopPropagation()}
+                                className={`rounded-lg p-4 m-4 w-80 ${isDark ? 'bg-gray-800' : 'bg-white'}`}
+                                style={{backgroundColor: isDark ? '#1f2937' : '#ffffff'}}
+                            >
+                                <Text className={`text-lg font-bold mb-4 ${isDark ? 'text-white' : 'text-foreground'}`}>
+                                    Select End Date
+                                </Text>
+                                <Calendar
+                                    current={endDate}
+                                    onDayPress={(day) => {
+                                        setEndDate(day.dateString);
+                                        setShowEndDatePicker(false);
+                                    }}
+                                    markedDates={{
+                                        [endDate]: {
+                                            selected: true,
+                                            selectedColor: '#059669',
+                                            selectedTextColor: '#ffffff',
+                                        }
+                                    }}
+                                    theme={isDark ? {
+                                        backgroundColor: '#1e293b',
+                                        calendarBackground: '#1e293b',
+                                        textSectionTitleColor: '#f1f5f9',
+                                        textSectionTitleDisabledColor: '#64748b',
+                                        selectedDayBackgroundColor: '#059669',
+                                        selectedDayTextColor: '#ffffff',
+                                        todayTextColor: '#10b981',
+                                        dayTextColor: '#f1f5f9',
+                                        textDisabledColor: '#64748b',
+                                        dotColor: '#10b981',
+                                        selectedDotColor: '#ffffff',
+                                        arrowColor: '#059669',
+                                        disabledArrowColor: '#64748b',
+                                        monthTextColor: '#f1f5f9',
+                                        indicatorColor: '#059669',
+                                        textDayFontFamily: 'System',
+                                        textMonthFontFamily: 'System',
+                                        textDayHeaderFontFamily: 'System',
+                                        textDayFontSize: 16,
+                                        textMonthFontSize: 16,
+                                        textDayHeaderFontSize: 13,
+                                    } : {
+                                        backgroundColor: '#ffffff',
+                                        calendarBackground: '#ffffff',
+                                        textSectionTitleColor: '#0f172a',
+                                        textSectionTitleDisabledColor: '#d1d5db',
+                                        selectedDayBackgroundColor: '#059669',
+                                        selectedDayTextColor: '#ffffff',
+                                        todayTextColor: '#10b981',
+                                        dayTextColor: '#0f172a',
+                                        textDisabledColor: '#d1d5db',
+                                        dotColor: '#10b981',
+                                        selectedDotColor: '#ffffff',
+                                        arrowColor: '#059669',
+                                        disabledArrowColor: '#d1d5db',
+                                        monthTextColor: '#0f172a',
+                                        indicatorColor: '#059669',
+                                        textDayFontFamily: 'System',
+                                        textMonthFontFamily: 'System',
+                                        textDayHeaderFontFamily: 'System',
+                                        textDayFontSize: 16,
+                                        textMonthFontSize: 16,
+                                        textDayHeaderFontSize: 13,
+                                    }}
+                                />
+                                <Pressable
+                                    onPress={() => setShowEndDatePicker(false)}
+                                    className="mt-4 bg-primary rounded-lg p-3 items-center"
+                                >
+                                    <Text className="text-white font-semibold">Done</Text>
+                                </Pressable>
+                            </Pressable>
+                        </Pressable>
+                    </Modal>
 
                     {/* Format Selection */}
                     <Text className="text-lg font-bold text-foreground dark:text-foreground-dark mb-4">
                         Invoice Format
                     </Text>
                     <View className="bg-card dark:bg-card-dark rounded-lg p-4 mb-4">
+                        {/* Professional Format */}
                         <Pressable
                             onPress={() => setSelectedFormat('format-b')}
-                            className="flex-row items-center p-3 mb-2 rounded border-2 border-primary"
+                            className={`flex-row items-center p-3 mb-4 rounded border-2 active:opacity-70 ${
+                                selectedFormat === 'format-b'
+                                    ? 'border-primary'
+                                    : 'border-border dark:border-border-dark'
+                            }`}
                         >
-                            <View
-                                className={`w-5 h-5 rounded border-2 mr-3 ${
-                                    selectedFormat === 'format-b'
-                                        ? 'bg-primary border-primary'
-                                        : 'border-gray-300'
-                                }`}
-                            />
                             <View className="flex-1">
-                                <Text className="font-semibold text-foreground dark:text-foreground-dark">
-                                    Professional Format
-                                </Text>
-                                <Text className="text-xs text-muted dark:text-muted-dark">
-                                    Detailed layout with client info
-                                </Text>
+                                <View className="flex-row items-center mb-2">
+                                    <View
+                                        className={`w-5 h-5 rounded border-2 mr-3 ${
+                                            selectedFormat === 'format-b'
+                                                ? 'bg-primary border-primary'
+                                                : 'border-gray-300'
+                                        }`}
+                                    />
+                                    <View>
+                                        <Text className="font-semibold text-foreground dark:text-foreground-dark">
+                                            Professional Format
+                                        </Text>
+                                        <Text className="text-xs text-muted dark:text-muted-dark">
+                                            Detailed layout with client info
+                                        </Text>
+                                    </View>
+                                </View>
+                            </View>
+                            {/* Preview */}
+                            <View
+                                className="w-32 h-40 bg-muted/10 dark:bg-muted/20 rounded border border-border dark:border-border-dark p-2 ml-4">
+                                {/* Mock Header */}
+                                <View className="mb-1 pb-1 border-b border-border dark:border-border-dark">
+                                    <Text
+                                        className="text-xs font-bold text-foreground dark:text-foreground-dark">INVOICE</Text>
+                                </View>
+                                {/* Mock Company */}
+                                <View className="mb-2">
+                                    <Text className="text-xs font-semibold text-foreground dark:text-foreground-dark">Your
+                                        Company</Text>
+                                    <Text className="text-xs text-muted dark:text-muted-dark">123 Main St</Text>
+                                </View>
+                                {/* Mock Bill To */}
+                                <View className="mb-2">
+                                    <Text className="text-xs font-semibold text-foreground dark:text-foreground-dark">Bill
+                                        To:</Text>
+                                    <Text className="text-xs text-muted dark:text-muted-dark">Client Name</Text>
+                                </View>
+                                {/* Mock Items */}
+                                <View className="flex-1 mb-1 pb-1 border-t border-border dark:border-border-dark">
+                                    <Text className="text-xs text-muted dark:text-muted-dark">Description... $100</Text>
+                                </View>
+                                {/* Mock Total */}
+                                <View className="pt-1 border-t border-border dark:border-border-dark">
+                                    <Text className="text-xs font-bold text-foreground dark:text-foreground-dark">Total:
+                                        $100.00</Text>
+                                </View>
                             </View>
                         </Pressable>
+
+                        {/* Classic Format */}
                         <Pressable
                             onPress={() => setSelectedFormat('format-a')}
-                            className="flex-row items-center p-3 rounded border-2 border-border dark:border-border-dark"
+                            className={`flex-row items-center p-3 rounded border-2 active:opacity-70 ${
+                                selectedFormat === 'format-a'
+                                    ? 'border-primary'
+                                    : 'border-border dark:border-border-dark'
+                            }`}
                         >
-                            <View
-                                className={`w-5 h-5 rounded border-2 mr-3 ${
-                                    selectedFormat === 'format-a'
-                                        ? 'bg-primary border-primary'
-                                        : 'border-gray-300'
-                                }`}
-                            />
                             <View className="flex-1">
-                                <Text className="font-semibold text-foreground dark:text-foreground-dark">
-                                    Classic Format
-                                </Text>
-                                <Text className="text-xs text-muted dark:text-muted-dark">
-                                    Simple and clean layout
-                                </Text>
+                                <View className="flex-row items-center mb-2">
+                                    <View
+                                        className={`w-5 h-5 rounded border-2 mr-3 ${
+                                            selectedFormat === 'format-a'
+                                                ? 'bg-primary border-primary'
+                                                : 'border-gray-300'
+                                        }`}
+                                    />
+                                    <View>
+                                        <Text className="font-semibold text-foreground dark:text-foreground-dark">
+                                            Classic Format
+                                        </Text>
+                                        <Text className="text-xs text-muted dark:text-muted-dark">
+                                            Simple and clean layout
+                                        </Text>
+                                    </View>
+                                </View>
+                            </View>
+                            {/* Preview */}
+                            <View
+                                className="w-32 h-40 bg-muted/10 dark:bg-muted/20 rounded border border-border dark:border-border-dark p-2 ml-4">
+                                {/* Mock Header */}
+                                <View className="mb-2">
+                                    <Text className="text-xs font-bold text-foreground dark:text-foreground-dark">INVOICE
+                                        #001</Text>
+                                    <Text className="text-xs text-muted dark:text-muted-dark">Due: 03/20/2026</Text>
+                                </View>
+                                {/* Mock Table Headers */}
+                                <View
+                                    className="mb-1 pb-1 border-b border-border dark:border-border-dark flex-row justify-between">
+                                    <Text
+                                        className="text-xs font-semibold text-foreground dark:text-foreground-dark">Item</Text>
+                                    <Text
+                                        className="text-xs font-semibold text-foreground dark:text-foreground-dark">Amt</Text>
+                                </View>
+                                {/* Mock Items */}
+                                <View className="flex-1 mb-2">
+                                    <View className="flex-row justify-between mb-1">
+                                        <Text className="text-xs text-muted dark:text-muted-dark">Work Entry</Text>
+                                        <Text className="text-xs text-muted dark:text-muted-dark">$100</Text>
+                                    </View>
+                                </View>
+                                {/* Mock Total */}
+                                <View className="pt-1 border-t border-border dark:border-border-dark">
+                                    <View className="flex-row justify-between">
+                                        <Text
+                                            className="text-xs font-bold text-foreground dark:text-foreground-dark">Total:</Text>
+                                        <Text
+                                            className="text-xs font-bold text-foreground dark:text-foreground-dark">$100</Text>
+                                    </View>
+                                </View>
                             </View>
                         </Pressable>
                     </View>
@@ -292,7 +581,7 @@ export default function InvoiceTab() {
                                             />
                                             <Text
                                                 className="flex-1 font-semibold text-foreground dark:text-foreground-dark">
-                                                {log.job_type?.name || 'Unknown Job'} ({log.work_date})
+                                                {log.job_type?.name || 'Unknown Job'} ({formatDateDisplay(log.work_date)})
                                             </Text>
                                             <View className="flex-row items-center">
                                                 <Text className="text-xs text-muted dark:text-muted-dark text-right">

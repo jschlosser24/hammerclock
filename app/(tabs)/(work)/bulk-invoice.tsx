@@ -1,0 +1,684 @@
+import React, {useEffect, useState} from 'react';
+import {
+    View,
+    ScrollView,
+    Text,
+    Pressable,
+    ActivityIndicator,
+    Platform,
+    Modal,
+} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {Ionicons} from '@expo/vector-icons';
+import {Calendar} from 'react-native-calendars';
+import {useUser} from '@/hooks/useUser';
+import {useAuth} from '@clerk/clerk-expo';
+import {
+    generateInvoicePDF,
+    generateInvoiceNumber,
+    generateDueDate,
+    InvoiceFormat,
+} from '@/lib/invoiceGenerator';
+import {createAndDownloadZip} from '@/lib/zipExport';
+import {useSnackbar} from '@/lib/SnackbarContext';
+import {useColorScheme} from '@/components/useColorScheme';
+import {formatDateDisplay} from '@/lib/dateUtils';
+import {useBulkInvoice} from '@/hooks/useBulkInvoice';
+import {useBulkInvoiceSelection} from '@/hooks/useBulkInvoiceSelection';
+import {BulkInvoiceClientCard} from '@/components/invoice/BulkInvoiceClientCard';
+
+export default function BulkInvoiceTab() {
+    const colorScheme = useColorScheme();
+    const isDark = colorScheme === 'dark';
+    const {userId} = useAuth();
+    const {showSnackbar} = useSnackbar();
+
+
+    // Data fetching hooks
+    const {user, isReady: userReady, fetchUser} = useUser();
+    const {
+        clientInvoiceData,
+        clients,
+        loading,
+        isReady: bulkInvoiceReady,
+        fetchAllClientsData,
+    } = useBulkInvoice();
+    const {
+        selectedClientIds,
+        selectedItemsByClient,
+        toggleClient,
+        toggleClientWorkLog,
+        toggleClientMaterial,
+        isClientSelected,
+        isWorkLogSelected,
+        isMaterialSelected,
+        selectAllClients,
+        deselectAllClients,
+    } = useBulkInvoiceSelection();
+
+    // Local state
+    const [startDate, setStartDate] = useState(
+        new Date(new Date().setMonth(new Date().getMonth() - 1))
+            .toISOString()
+            .split('T')[0]
+    );
+    const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]);
+    const [selectedFormat, setSelectedFormat] = useState<InvoiceFormat>('format-b');
+    const [isGenerating, setIsGenerating] = useState(false);
+    const [showStartDatePicker, setShowStartDatePicker] = useState(false);
+    const [showEndDatePicker, setShowEndDatePicker] = useState(false);
+
+    // Fetch user data when userId changes
+    useEffect(() => {
+        if (!userReady || !userId) return;
+        fetchUser(userId);
+    }, [userId, userReady, fetchUser]);
+
+    // Fetch bulk invoice data when dates change
+    useEffect(() => {
+        if (!bulkInvoiceReady) return;
+        fetchAllClientsData(startDate, endDate);
+    }, [startDate, endDate, bulkInvoiceReady, fetchAllClientsData]);
+
+    const handleGenerateAndDownloadZip = async () => {
+        try {
+            if (!user) {
+                showSnackbar('User data not loaded', 'error');
+                return;
+            }
+
+            if (selectedClientIds.size === 0) {
+                showSnackbar('Please select at least one client', 'error');
+                return;
+            }
+
+            setIsGenerating(true);
+
+            const pdfFiles: Array<{ name: string; blob: Blob }> = [];
+            let totalErrors = 0;
+
+            // Generate PDF for each selected client
+            for (const clientId of selectedClientIds) {
+                try {
+                    const clientData = clientInvoiceData.get(clientId);
+                    if (!clientData) continue;
+
+                    const {client, invoiceItems} = clientData;
+                    const clientItems = selectedItemsByClient.get(clientId);
+
+                    if (!clientItems || (clientItems.workLogIds.size === 0 && clientItems.materialIds.size === 0)) {
+                        continue;
+                    }
+
+                    // Filter selected items
+                    const selectedItems = invoiceItems.filter(
+                        (item) =>
+                            (item.type === 'work' && clientItems.workLogIds.has(item.id)) ||
+                            (item.type === 'material' && clientItems.materialIds.has(item.id))
+                    );
+
+                    const total = selectedItems.reduce((sum, item) => sum + item.total, 0);
+
+                    // Generate invoice metadata
+                    const invoiceNumber = generateInvoiceNumber(
+                        client.last_name + client.first_name,
+                        endDate
+                    );
+                    const dueDate = generateDueDate(endDate);
+
+                    // Generate PDF
+                    const pdfBlob = await generateInvoicePDF({
+                        client,
+                        user,
+                        items: selectedItems,
+                        total,
+                        invoiceNumber,
+                        invoiceDate: endDate,
+                        dueDate,
+                        format: selectedFormat,
+                    });
+
+                    pdfFiles.push({
+                        name: `invoice-${client.last_name}-${client.first_name}-${invoiceNumber}.pdf`,
+                        blob: pdfBlob,
+                    });
+                } catch (error) {
+                    console.error(`Error generating invoice for client ${clientId}:`, error);
+                    totalErrors++;
+                }
+            }
+
+            if (pdfFiles.length === 0) {
+                showSnackbar(
+                    totalErrors > 0
+                        ? `Failed to generate any invoices (${totalErrors} errors)`
+                        : 'No invoices to generate',
+                    'error'
+                );
+                return;
+            }
+
+            // Create and download ZIP file
+            const zipFilename = `invoices-${endDate}.zip`;
+            await createAndDownloadZip(pdfFiles, zipFilename);
+
+            if (totalErrors > 0) {
+                showSnackbar(
+                    `Generated ${pdfFiles.length} invoices with ${totalErrors} errors`,
+                    'warning'
+                );
+            } else {
+                showSnackbar(
+                    `Successfully generated and downloaded ${pdfFiles.length} invoices`,
+                    'success'
+                );
+            }
+        } catch (error) {
+            console.error('Bulk invoice generation error:', error);
+            showSnackbar(
+                `Failed to generate invoices: ${(error as Error).message}`,
+                'error'
+            );
+        } finally {
+            setIsGenerating(false);
+        }
+    };
+
+    if (!userReady || !bulkInvoiceReady) {
+        return (
+            <SafeAreaView className="flex-1 bg-background dark:bg-background-dark items-center justify-center">
+                <ActivityIndicator size="large"/>
+            </SafeAreaView>
+        );
+    }
+
+    const allClientsSelected = selectedClientIds.size === clients.length && clients.length > 0;
+
+    return (
+        <SafeAreaView className="flex-1 bg-background dark:bg-background-dark">
+            <ScrollView className="flex-1" contentContainerStyle={{paddingBottom: 20}}>
+                <View className="p-4">
+                    {/* Date Range Selection */}
+                    <Text className="text-lg font-bold text-foreground dark:text-foreground-dark mb-4">
+                        Invoice Period
+                    </Text>
+                    <View className="flex-row gap-3 mb-6">
+                        {/* Start Date Picker */}
+                        <Pressable
+                            onPress={() => setShowStartDatePicker(true)}
+                            className="flex-1 bg-card dark:bg-card-dark rounded-lg p-4 border border-border dark:border-border-dark active:opacity-70"
+                        >
+                            <Text className="text-xs font-semibold text-muted dark:text-muted-dark mb-2">
+                                Start Date
+                            </Text>
+                            <View className="flex-row items-center justify-between">
+                                <Text className="text-foreground dark:text-foreground-dark font-semibold">
+                                    {formatDateDisplay(startDate)}
+                                </Text>
+                                <Ionicons
+                                    name="calendar"
+                                    size={20}
+                                    color="#059669"
+                                />
+                            </View>
+                        </Pressable>
+
+                        {/* End Date Picker */}
+                        <Pressable
+                            onPress={() => setShowEndDatePicker(true)}
+                            className="flex-1 bg-card dark:bg-card-dark rounded-lg p-4 border border-border dark:border-border-dark active:opacity-70"
+                        >
+                            <Text className="text-xs font-semibold text-muted dark:text-muted-dark mb-2">
+                                End Date
+                            </Text>
+                            <View className="flex-row items-center justify-between">
+                                <Text className="text-foreground dark:text-foreground-dark font-semibold">
+                                    {formatDateDisplay(endDate)}
+                                </Text>
+                                <Ionicons
+                                    name="calendar"
+                                    size={20}
+                                    color="#059669"
+                                />
+                            </View>
+                        </Pressable>
+                    </View>
+
+                    {/* Start Date Picker Modal */}
+                    <Modal
+                        visible={showStartDatePicker}
+                        transparent
+                        animationType="fade"
+                        onRequestClose={() => setShowStartDatePicker(false)}
+                    >
+                        <Pressable
+                            onPress={() => setShowStartDatePicker(false)}
+                            className="flex-1 bg-black/50 items-center justify-center"
+                            style={{backgroundColor: 'rgba(0, 0, 0, 0.5)'}}
+                        >
+                            <Pressable
+                                onPress={(e) => e.stopPropagation()}
+                                className={`rounded-lg p-4 m-4 w-80 ${isDark ? 'bg-gray-800' : 'bg-white'}`}
+                                style={{backgroundColor: isDark ? '#1f2937' : '#ffffff'}}
+                            >
+                                <Text className={`text-lg font-bold mb-4 ${isDark ? 'text-white' : 'text-foreground'}`}>
+                                    Select Start Date
+                                </Text>
+                                <Calendar
+                                    current={startDate}
+                                    onDayPress={(day) => {
+                                        setStartDate(day.dateString);
+                                        setShowStartDatePicker(false);
+                                    }}
+                                    markedDates={{
+                                        [startDate]: {
+                                            selected: true,
+                                            selectedColor: '#059669',
+                                            selectedTextColor: '#ffffff',
+                                        }
+                                    }}
+                                    theme={isDark ? {
+                                        backgroundColor: '#1e293b',
+                                        calendarBackground: '#1e293b',
+                                        textSectionTitleColor: '#f1f5f9',
+                                        textSectionTitleDisabledColor: '#64748b',
+                                        selectedDayBackgroundColor: '#059669',
+                                        selectedDayTextColor: '#ffffff',
+                                        todayTextColor: '#10b981',
+                                        dayTextColor: '#f1f5f9',
+                                        textDisabledColor: '#64748b',
+                                        dotColor: '#10b981',
+                                        selectedDotColor: '#ffffff',
+                                        arrowColor: '#059669',
+                                        disabledArrowColor: '#64748b',
+                                        monthTextColor: '#f1f5f9',
+                                        indicatorColor: '#059669',
+                                        textDayFontFamily: 'System',
+                                        textMonthFontFamily: 'System',
+                                        textDayHeaderFontFamily: 'System',
+                                        textDayFontSize: 16,
+                                        textMonthFontSize: 16,
+                                        textDayHeaderFontSize: 13,
+                                    } : {
+                                        backgroundColor: '#ffffff',
+                                        calendarBackground: '#ffffff',
+                                        textSectionTitleColor: '#0f172a',
+                                        textSectionTitleDisabledColor: '#d1d5db',
+                                        selectedDayBackgroundColor: '#059669',
+                                        selectedDayTextColor: '#ffffff',
+                                        todayTextColor: '#10b981',
+                                        dayTextColor: '#0f172a',
+                                        textDisabledColor: '#d1d5db',
+                                        dotColor: '#10b981',
+                                        selectedDotColor: '#ffffff',
+                                        arrowColor: '#059669',
+                                        disabledArrowColor: '#d1d5db',
+                                        monthTextColor: '#0f172a',
+                                        indicatorColor: '#059669',
+                                        textDayFontFamily: 'System',
+                                        textMonthFontFamily: 'System',
+                                        textDayHeaderFontFamily: 'System',
+                                        textDayFontSize: 16,
+                                        textMonthFontSize: 16,
+                                        textDayHeaderFontSize: 13,
+                                    }}
+                                />
+                                <Pressable
+                                    onPress={() => setShowStartDatePicker(false)}
+                                    className="mt-4 bg-primary rounded-lg p-3 items-center"
+                                >
+                                    <Text className="text-white font-semibold">Done</Text>
+                                </Pressable>
+                            </Pressable>
+                        </Pressable>
+                    </Modal>
+
+                    {/* End Date Picker Modal */}
+                    <Modal
+                        visible={showEndDatePicker}
+                        transparent
+                        animationType="fade"
+                        onRequestClose={() => setShowEndDatePicker(false)}
+                    >
+                        <Pressable
+                            onPress={() => setShowEndDatePicker(false)}
+                            className="flex-1 bg-black/50 items-center justify-center"
+                            style={{backgroundColor: 'rgba(0, 0, 0, 0.5)'}}
+                        >
+                            <Pressable
+                                onPress={(e) => e.stopPropagation()}
+                                className={`rounded-lg p-4 m-4 w-80 ${isDark ? 'bg-gray-800' : 'bg-white'}`}
+                                style={{backgroundColor: isDark ? '#1f2937' : '#ffffff'}}
+                            >
+                                <Text className={`text-lg font-bold mb-4 ${isDark ? 'text-white' : 'text-foreground'}`}>
+                                    Select End Date
+                                </Text>
+                                <Calendar
+                                    current={endDate}
+                                    onDayPress={(day) => {
+                                        setEndDate(day.dateString);
+                                        setShowEndDatePicker(false);
+                                    }}
+                                    markedDates={{
+                                        [endDate]: {
+                                            selected: true,
+                                            selectedColor: '#059669',
+                                            selectedTextColor: '#ffffff',
+                                        }
+                                    }}
+                                    theme={isDark ? {
+                                        backgroundColor: '#1e293b',
+                                        calendarBackground: '#1e293b',
+                                        textSectionTitleColor: '#f1f5f9',
+                                        textSectionTitleDisabledColor: '#64748b',
+                                        selectedDayBackgroundColor: '#059669',
+                                        selectedDayTextColor: '#ffffff',
+                                        todayTextColor: '#10b981',
+                                        dayTextColor: '#f1f5f9',
+                                        textDisabledColor: '#64748b',
+                                        dotColor: '#10b981',
+                                        selectedDotColor: '#ffffff',
+                                        arrowColor: '#059669',
+                                        disabledArrowColor: '#64748b',
+                                        monthTextColor: '#f1f5f9',
+                                        indicatorColor: '#059669',
+                                        textDayFontFamily: 'System',
+                                        textMonthFontFamily: 'System',
+                                        textDayHeaderFontFamily: 'System',
+                                        textDayFontSize: 16,
+                                        textMonthFontSize: 16,
+                                        textDayHeaderFontSize: 13,
+                                    } : {
+                                        backgroundColor: '#ffffff',
+                                        calendarBackground: '#ffffff',
+                                        textSectionTitleColor: '#0f172a',
+                                        textSectionTitleDisabledColor: '#d1d5db',
+                                        selectedDayBackgroundColor: '#059669',
+                                        selectedDayTextColor: '#ffffff',
+                                        todayTextColor: '#10b981',
+                                        dayTextColor: '#0f172a',
+                                        textDisabledColor: '#d1d5db',
+                                        dotColor: '#10b981',
+                                        selectedDotColor: '#ffffff',
+                                        arrowColor: '#059669',
+                                        disabledArrowColor: '#d1d5db',
+                                        monthTextColor: '#0f172a',
+                                        indicatorColor: '#059669',
+                                        textDayFontFamily: 'System',
+                                        textMonthFontFamily: 'System',
+                                        textDayHeaderFontFamily: 'System',
+                                        textDayFontSize: 16,
+                                        textMonthFontSize: 16,
+                                        textDayHeaderFontSize: 13,
+                                    }}
+                                />
+                                <Pressable
+                                    onPress={() => setShowEndDatePicker(false)}
+                                    className="mt-4 bg-primary rounded-lg p-3 items-center"
+                                >
+                                    <Text className="text-white font-semibold">Done</Text>
+                                </Pressable>
+                            </Pressable>
+                        </Pressable>
+                    </Modal>
+
+                    {/* Format Selection */}
+                    <Text className="text-lg font-bold text-foreground dark:text-foreground-dark mb-4">
+                        Invoice Format
+                    </Text>
+                    <View className="bg-card dark:bg-card-dark rounded-lg p-4 mb-6">
+                        {/* Professional Format */}
+                        <Pressable
+                            onPress={() => setSelectedFormat('format-b')}
+                            className={`flex-row items-center p-3 mb-4 rounded border-2 active:opacity-70 ${
+                                selectedFormat === 'format-b'
+                                    ? 'border-primary'
+                                    : 'border-border dark:border-border-dark'
+                            }`}
+                        >
+                            <View className="flex-1">
+                                <View className="flex-row items-center mb-2">
+                                    <View
+                                        className={`w-5 h-5 rounded border-2 mr-3 ${
+                                            selectedFormat === 'format-b'
+                                                ? 'bg-primary border-primary'
+                                                : 'border-gray-300'
+                                        }`}
+                                    />
+                                    <View>
+                                        <Text className="font-semibold text-foreground dark:text-foreground-dark">
+                                            Professional Format
+                                        </Text>
+                                        <Text className="text-xs text-muted dark:text-muted-dark">
+                                            Detailed layout with client info
+                                        </Text>
+                                    </View>
+                                </View>
+                            </View>
+                            {/* Preview */}
+                            <View
+                                className="w-32 h-40 bg-muted/10 dark:bg-muted/20 rounded border border-border dark:border-border-dark p-2 ml-4">
+                                {/* Mock Header */}
+                                <View className="mb-1 pb-1 border-b border-border dark:border-border-dark">
+                                    <Text
+                                        className="text-xs font-bold text-foreground dark:text-foreground-dark">INVOICE</Text>
+                                </View>
+                                {/* Mock Company */}
+                                <View className="mb-2">
+                                    <Text className="text-xs font-semibold text-foreground dark:text-foreground-dark">Your
+                                        Company</Text>
+                                    <Text className="text-xs text-muted dark:text-muted-dark">123 Main St</Text>
+                                </View>
+                                {/* Mock Bill To */}
+                                <View className="mb-2">
+                                    <Text className="text-xs font-semibold text-foreground dark:text-foreground-dark">Bill
+                                        To:</Text>
+                                    <Text className="text-xs text-muted dark:text-muted-dark">Client Name</Text>
+                                </View>
+                                {/* Mock Items */}
+                                <View className="flex-1 mb-1 pb-1 border-t border-border dark:border-border-dark">
+                                    <Text className="text-xs text-muted dark:text-muted-dark">Description... $100</Text>
+                                </View>
+                                {/* Mock Total */}
+                                <View className="pt-1 border-t border-border dark:border-border-dark">
+                                    <Text className="text-xs font-bold text-foreground dark:text-foreground-dark">Total:
+                                        $100.00</Text>
+                                </View>
+                            </View>
+                        </Pressable>
+
+                        {/* Classic Format */}
+                        <Pressable
+                            onPress={() => setSelectedFormat('format-a')}
+                            className={`flex-row items-center p-3 rounded border-2 active:opacity-70 ${
+                                selectedFormat === 'format-a'
+                                    ? 'border-primary'
+                                    : 'border-border dark:border-border-dark'
+                            }`}
+                        >
+                            <View className="flex-1">
+                                <View className="flex-row items-center mb-2">
+                                    <View
+                                        className={`w-5 h-5 rounded border-2 mr-3 ${
+                                            selectedFormat === 'format-a'
+                                                ? 'bg-primary border-primary'
+                                                : 'border-gray-300'
+                                        }`}
+                                    />
+                                    <View>
+                                        <Text className="font-semibold text-foreground dark:text-foreground-dark">
+                                            Classic Format
+                                        </Text>
+                                        <Text className="text-xs text-muted dark:text-muted-dark">
+                                            Simple and clean layout
+                                        </Text>
+                                    </View>
+                                </View>
+                            </View>
+                            {/* Preview */}
+                            <View
+                                className="w-32 h-40 bg-muted/10 dark:bg-muted/20 rounded border border-border dark:border-border-dark p-2 ml-4">
+                                {/* Mock Header */}
+                                <View className="mb-2">
+                                    <Text className="text-xs font-bold text-foreground dark:text-foreground-dark">INVOICE
+                                        #001</Text>
+                                    <Text className="text-xs text-muted dark:text-muted-dark">Due: 03/20/2026</Text>
+                                </View>
+                                {/* Mock Table Headers */}
+                                <View
+                                    className="mb-1 pb-1 border-b border-border dark:border-border-dark flex-row justify-between">
+                                    <Text
+                                        className="text-xs font-semibold text-foreground dark:text-foreground-dark">Item</Text>
+                                    <Text
+                                        className="text-xs font-semibold text-foreground dark:text-foreground-dark">Amt</Text>
+                                </View>
+                                {/* Mock Items */}
+                                <View className="flex-1 mb-2">
+                                    <View className="flex-row justify-between mb-1">
+                                        <Text className="text-xs text-muted dark:text-muted-dark">Work Entry</Text>
+                                        <Text className="text-xs text-muted dark:text-muted-dark">$100</Text>
+                                    </View>
+                                </View>
+                                {/* Mock Total */}
+                                <View className="pt-1 border-t border-border dark:border-border-dark">
+                                    <View className="flex-row justify-between">
+                                        <Text
+                                            className="text-xs font-bold text-foreground dark:text-foreground-dark">Total:</Text>
+                                        <Text
+                                            className="text-xs font-bold text-foreground dark:text-foreground-dark">$100</Text>
+                                    </View>
+                                </View>
+                            </View>
+                        </Pressable>
+                    </View>
+
+                    {/* Clients Section */}
+                    <View className="flex-row items-center justify-between mb-4">
+                        <Text className="text-lg font-bold text-foreground dark:text-foreground-dark">
+                            Clients ({selectedClientIds.size}/{clients.length})
+                        </Text>
+                        {clients.length > 0 && (
+                            <Pressable
+                                onPress={() =>
+                                    allClientsSelected ? deselectAllClients() : selectAllClients(clients.map((c) => c.id))
+                                }
+                                className="flex-row items-center"
+                            >
+                                <Text className="text-xs text-primary font-semibold">
+                                    {allClientsSelected ? 'Deselect All' : 'Select All'}
+                                </Text>
+                            </Pressable>
+                        )}
+                    </View>
+
+                    {/* Loading State */}
+                    {loading && (
+                        <View className="bg-card dark:bg-card-dark rounded-lg p-8 items-center justify-center">
+                            <ActivityIndicator size="large"/>
+                            <Text className="text-muted dark:text-muted-dark mt-4">
+                                Loading client data...
+                            </Text>
+                        </View>
+                    )}
+
+                    {/* Clients List */}
+                    {!loading && clients.length > 0 && (
+                        <View>
+                            {clients.map((client) => {
+                                const clientData = clientInvoiceData.get(client.id);
+                                if (!clientData) return null;
+
+                                const clientItems = selectedItemsByClient.get(client.id) || {
+                                    workLogIds: new Set(),
+                                    materialIds: new Set(),
+                                };
+
+                                return (
+                                    <BulkInvoiceClientCard
+                                        key={client.id}
+                                        client={client}
+                                        workLogs={clientData.workLogs}
+                                        materialItems={clientData.materialItems}
+                                        invoiceItems={clientData.invoiceItems}
+                                        isSelected={isClientSelected(client.id)}
+                                        selectedWorkLogs={clientItems.workLogIds}
+                                        selectedMaterials={clientItems.materialIds}
+                                        onClientToggle={toggleClient}
+                                        onWorkLogToggle={toggleClientWorkLog}
+                                        onMaterialToggle={toggleClientMaterial}
+                                        onSelectAllItems={(clientId, workLogIds, materialIds) => {
+                                            // This is handled by the toggle functions
+                                        }}
+                                        onDeselectAllItems={(clientId) => {
+                                            // This is handled by the toggle functions
+                                        }}
+                                    />
+                                );
+                            })}
+                        </View>
+                    )}
+
+                    {/* Empty State */}
+                    {!loading && clients.length === 0 && (
+                        <View className="bg-card dark:bg-card-dark rounded-lg p-8 items-center">
+                            <Ionicons
+                                name="people"
+                                size={48}
+                                color="#ccc"
+                                style={{marginBottom: 16}}
+                            />
+                            <Text className="text-center text-muted dark:text-muted-dark">
+                                No clients found for this date range
+                            </Text>
+                        </View>
+                    )}
+
+                    {/* Action Button */}
+                    {!loading && clients.length > 0 && (
+                        <>
+                            {selectedClientIds.size === 0 && (
+                                <View
+                                    className="bg-red-100 dark:bg-red-900/30 border border-red-300 dark:border-red-700 rounded-lg p-3 mb-4 flex-row items-center gap-2">
+                                    <Ionicons
+                                        name="warning"
+                                        size={20}
+                                        color="#dc2626"
+                                    />
+                                    <Text className="text-red-700 dark:text-red-400 font-semibold flex-1">
+                                        Please select at least one client before generating invoices
+                                    </Text>
+                                </View>
+                            )}
+                            <Pressable
+                                onPress={handleGenerateAndDownloadZip}
+                                disabled={isGenerating || selectedClientIds.size === 0}
+                                className={`rounded-lg p-4 flex-row items-center justify-center ${
+                                    isGenerating || selectedClientIds.size === 0
+                                        ? 'bg-gray-400 dark:bg-gray-600'
+                                        : 'bg-primary'
+                                }`}
+                            >
+                                {isGenerating ? (
+                                    <ActivityIndicator color="#fff"/>
+                                ) : (
+                                    <>
+                                        <Ionicons
+                                            name="download"
+                                            size={20}
+                                            color="#fff"
+                                            style={{marginRight: 8}}
+                                        />
+                                        <Text className="text-white font-bold text-base">
+                                            Generate & Download as ZIP
+                                        </Text>
+                                    </>
+                                )}
+                            </Pressable>
+                        </>
+                    )}
+                </View>
+            </ScrollView>
+        </SafeAreaView>
+    );
+}
+

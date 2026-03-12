@@ -1,4 +1,16 @@
-import React, {createContext, useContext, useState, useCallback, ReactNode} from 'react';
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
+import React, {createContext, ReactNode, useCallback, useContext, useState} from 'react';
 import {SnackbarMessage, SnackbarType} from '@/components/Snackbar';
 
 interface SnackbarContextType {

@@ -1,8 +1,20 @@
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
 import {ActivityIndicator, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useFocusEffect, useRouter} from 'expo-router';
 import {useCallback, useState} from "react";
-import {Database} from '@/lib/database.types';
+import {Client} from '@/lib/types';
 import {DataTable} from "@/components/utils/DataTable";
 import {Ionicons} from '@expo/vector-icons';
 import {useColorScheme} from "@/components/useColorScheme";
@@ -13,7 +25,6 @@ import {useClient} from '@/hooks/useClient';
 import {useSnackbar} from '@/lib/SnackbarContext';
 import {Footer} from '@/components/Footer';
 
-type Client = Database['public']['Tables']['client']['Row'];
 
 const INITIAL_SORT: ColumnSort[] = [
     {

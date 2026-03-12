@@ -1,12 +1,22 @@
-import {Pressable, Text, View, TextInput, Modal} from 'react-native';
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
+import {Modal, Pressable, Text, TextInput, View} from 'react-native';
 import {useState} from 'react';
 import {useAuth} from '@clerk/clerk-expo';
-import { Database } from '@/lib/database.types';
-import { useColorScheme } from '@/components/useColorScheme';
+import {useColorScheme} from '@/components/useColorScheme';
 import {useClient} from '@/hooks/useClient';
 import {useSnackbar} from '@/lib/SnackbarContext';
-
-type ClientInsert = Database['public']['Tables']['client']['Insert'];
+import {ClientInsert} from "@/lib/types";
 
 interface NewClientModalProps {
     visible: boolean;
@@ -29,8 +39,8 @@ const isValidEmail = (email: string): boolean => {
     return emailRegex.test(email);
 };
 
-export default function NewClientModal({ visible, onClose, onSuccess }: NewClientModalProps) {
-    const { userId } = useAuth();
+export default function NewClientModal({visible, onClose, onSuccess}: NewClientModalProps) {
+    const {userId} = useAuth();
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
     const {insertClient, isReady} = useClient();
@@ -114,11 +124,14 @@ export default function NewClientModal({ visible, onClose, onSuccess }: NewClien
             animationType="fade"
             onRequestClose={handleClose}
         >
-            <View style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }} className={`flex-1 items-center justify-center px-4 ${isDark ? 'dark' : ''}`}>
+            <View style={{backgroundColor: 'rgba(0, 0, 0, 0.5)'}}
+                  className={`flex-1 items-center justify-center px-4 ${isDark ? 'dark' : ''}`}>
                 {/* Popup Container */}
-                <View className="w-full max-w-md bg-card dark:bg-card-dark rounded-2xl shadow-2xl overflow-hidden border border-border dark:border-border-dark">
+                <View
+                    className="w-full max-w-md bg-card dark:bg-card-dark rounded-2xl shadow-2xl overflow-hidden border border-border dark:border-border-dark">
                     {/* Header */}
-                    <View className="px-6 py-4 bg-primary/10 dark:bg-primary/20 border-b border-border dark:border-border-dark flex-row items-center justify-between">
+                    <View
+                        className="px-6 py-4 bg-primary/10 dark:bg-primary/20 border-b border-border dark:border-border-dark flex-row items-center justify-between">
                         <Text className="text-xl font-bold text-foreground dark:text-foreground-dark">
                             New Client
                         </Text>
@@ -311,7 +324,8 @@ export default function NewClientModal({ visible, onClose, onSuccess }: NewClien
                     </View>
 
                     {/* Footer Buttons */}
-                    <View className="flex-row gap-3 px-6 py-4 bg-background dark:bg-background-dark border-t border-border dark:border-border-dark">
+                    <View
+                        className="flex-row gap-3 px-6 py-4 bg-background dark:bg-background-dark border-t border-border dark:border-border-dark">
                         <Pressable
                             onPress={handleClose}
                             className="flex-1 py-3 rounded-lg bg-muted/20 active:opacity-80"

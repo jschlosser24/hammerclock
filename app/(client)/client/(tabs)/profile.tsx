@@ -1,3 +1,15 @@
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
 import {ActivityIndicator, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useLocalSearchParams, useRouter} from 'expo-router';
@@ -7,10 +19,9 @@ import {useJobType} from '@/hooks/useJobType';
 import {useClientJobType} from '@/hooks/useClientJobType';
 import {useSnackbar} from '@/lib/SnackbarContext';
 import {Footer} from "@/components/Footer";
-import {Database} from '@/lib/database.types';
+import {Client} from '@/lib/types';
 import {Ionicons} from '@expo/vector-icons';
 
-type Client = Database['public']['Tables']['client']['Row'];
 
 // Format phone number to (XXX) XXX-XXXX format
 const formatPhoneNumber = (value: string): string => {
@@ -29,7 +40,7 @@ const isValidEmail = (email: string): boolean => {
 
 export default function Profile() {
     const router = useRouter();
-    const { id } = useLocalSearchParams<{ id: string }>();
+    const {id} = useLocalSearchParams<{ id: string }>();
     const {client, loading, error, fetchClientById, updateClient, deleteClient, isReady} = useClient();
     const {jobTypes, loading: jobTypesLoading} = useJobType();
     const {overrides, fetchOverrides, upsertOverride, deleteOverride} = useClientJobType();
@@ -189,7 +200,7 @@ export default function Profile() {
         return (
             <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={['top']}>
                 <View className="flex-1 items-center justify-center">
-                    <ActivityIndicator size="large" />
+                    <ActivityIndicator size="large"/>
                 </View>
             </SafeAreaView>
         );

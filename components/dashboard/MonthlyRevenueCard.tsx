@@ -1,11 +1,22 @@
-import {Text, View, Pressable, ActivityIndicator, ScrollView, Modal} from 'react-native';
-import {useEffect, useState, useCallback} from 'react';
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
+import {ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, View} from 'react-native';
+import {useCallback, useEffect, useState} from 'react';
 import {useWorkLog} from '@/hooks/useWorkLog';
 import {useJobType} from '@/hooks/useJobType';
 import {useColorScheme} from '@/components/useColorScheme';
 import {Ionicons} from '@expo/vector-icons';
-import {BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer} from 'recharts';
-import {Platform} from 'react-native';
+import {Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts';
 import {useFocusEffect} from 'expo-router';
 
 interface ChartDataPoint {

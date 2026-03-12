@@ -1,3 +1,15 @@
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
 import {useSignUp} from '@clerk/clerk-expo';
 import {Link, useRouter} from 'expo-router';
 import * as React from 'react';
@@ -99,7 +111,8 @@ export default function SignUpScreen() {
                             className="bg-primary py-4 rounded-xl items-center shadow-md active:opacity-90 transition-opacity"
                             onPress={onVerifyPress}
                         >
-                            <Text className="text-foreground dark:text-foreground-dark text-lg font-semibold">Verify Code</Text>
+                            <Text className="text-foreground dark:text-foreground-dark text-lg font-semibold">Verify
+                                Code</Text>
                         </Pressable>
                     </View>
                 </View>
@@ -175,7 +188,8 @@ export default function SignUpScreen() {
                         onPress={onSignUpPress}
                         disabled={!emailAddress || !password}
                     >
-                        <Text className="text-foreground dark:text-foreground-dark text-lg font-semibold">Create Account</Text>
+                        <Text className="text-foreground dark:text-foreground-dark text-lg font-semibold">Create
+                            Account</Text>
                     </Pressable>
 
                     {/* Sign In link */}

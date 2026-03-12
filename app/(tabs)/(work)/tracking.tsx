@@ -1,3 +1,15 @@
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
 import {ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useEffect, useState} from 'react';
@@ -10,9 +22,6 @@ import {useSnackbar} from '@/lib/SnackbarContext';
 import {Footer} from '@/components/Footer';
 import {Ionicons} from '@expo/vector-icons';
 import {useColorScheme} from '@/components/useColorScheme';
-import {Database} from '@/lib/database.types';
-
-type Client = Database['public']['Tables']['client']['Row'];
 
 export default function Tracking() {
     const colorScheme = useColorScheme();

@@ -1,10 +1,18 @@
-import {useState, useCallback} from 'react';
-import {useSupabaseClient} from '@/lib/useSupabaseClient';
-import {Database} from '@/lib/database.types';
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
 
-type User = Database['public']['Tables']['user']['Row'];
-type UserInsert = Database['public']['Tables']['user']['Insert'];
-type UserUpdate = Database['public']['Tables']['user']['Update'];
+import {useCallback, useState} from 'react';
+import {useSupabaseClient} from '@/lib/useSupabaseClient';
+import {User, UserInsert, UserUpdate} from '@/lib/types';
 
 interface UseUserReturn {
     user: User | null;

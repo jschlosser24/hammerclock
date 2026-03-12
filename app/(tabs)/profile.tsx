@@ -1,17 +1,28 @@
-import {ActivityIndicator, Pressable, ScrollView, Text, TextInput, View, Image} from 'react-native';
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
+import {ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useAuth, useUser as useClerkUser} from '@clerk/clerk-expo';
 import {useEffect, useState} from "react";
 import {useUser} from '@/hooks/useUser';
 import {type JobType, useJobType} from '@/hooks/useJobType';
 import {useSnackbar} from '@/lib/SnackbarContext';
-import {Database} from "@/lib/database.types";
+import {User} from "@/lib/types";
 import {Footer} from '@/components/Footer';
 import {Ionicons} from '@expo/vector-icons';
 import {useSupabaseClient} from '@/lib/useSupabaseClient';
 import {pickImage, uploadLogoToSupabase} from '@/lib/logoUpload';
 
-type User = Database['public']['Tables']['user']['Row'];
 
 export default function Profile() {
     const {userId} = useAuth();

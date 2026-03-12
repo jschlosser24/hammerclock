@@ -1,17 +1,29 @@
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
 // components/DataTable.tsx
 import {
     ColumnDef,
+    ColumnFiltersState,
+    ColumnSort,
     flexRender,
     getCoreRowModel,
-    getSortedRowModel,
     getFilteredRowModel,
+    getSortedRowModel,
     SortingState,
     useReactTable,
-    VisibilityState,
-    ColumnFiltersState,
-    ColumnSort
+    VisibilityState
 } from '@tanstack/react-table';
-import { useState } from 'react';
+import {useState} from 'react';
 import {Ionicons} from '@expo/vector-icons';
 import '../styles/datatable.css';
 
@@ -114,7 +126,8 @@ export function DataTable<TData, TValue>({
                             onClick={() => onRowClick?.(row.original)}
                         >
                             {row.getVisibleCells().map((cell) => (
-                                <td key={cell.id} className="px-4 py-4 text-sm text-foreground dark:text-foreground-dark">
+                                <td key={cell.id}
+                                    className="px-4 py-4 text-sm text-foreground dark:text-foreground-dark">
                                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                 </td>
                             ))}

@@ -1,12 +1,21 @@
-import {Modal, View, Text, TextInput, Pressable, ScrollView} from 'react-native';
-import {useState, useEffect} from 'react';
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
+import {Modal, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
+import {useEffect, useState} from 'react';
 import {useColorScheme} from '@/components/useColorScheme';
 import {useSnackbar} from '@/lib/SnackbarContext';
 import {Ionicons} from '@expo/vector-icons';
-import {Database} from '@/lib/database.types';
-
-type WorkLog = Database['public']['Tables']['work_log']['Row'];
-type JobType = Database['public']['Tables']['job_type']['Row'];
+import {JobType, WorkLog} from '@/lib/types';
 
 interface EditTodoModalProps {
     visible: boolean;

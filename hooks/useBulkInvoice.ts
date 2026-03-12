@@ -1,4 +1,4 @@
-import {useState, useCallback, useRef, useEffect} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {useSupabaseClient} from '@/lib/useSupabaseClient';
 import {Database} from '@/lib/database.types';
 import {InvoiceItem} from './useInvoice';
@@ -135,16 +135,16 @@ export function useBulkInvoice(): UseBulkInvoiceReturn {
                 const jobType = log.job_type;
                 const clientJobType = clientJobTypeMap.get(jobType?.id);
 
-                const hourlyRate = clientJobType?.hourly_rate || jobType?.hourly_rate || 0;
-                const flatRate = clientJobType?.flat_rate || jobType?.flat_rate || 0;
+                // Use correct field names: price (client-specific) or default_price (job type default)
+                const price = clientJobType ? parseFloat(clientJobType.price) : (jobType?.default_price || 0);
                 const paymentType = clientJobType?.payment_type || jobType?.payment_type || 'one-time';
 
                 let quantity = 1;
-                let unitPrice = flatRate;
+                let unitPrice = price;
 
                 if (paymentType === 'hourly') {
                     quantity = log.hours || 1;
-                    unitPrice = hourlyRate;
+                    unitPrice = price;
                 }
 
                 items.push({

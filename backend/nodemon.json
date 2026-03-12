@@ -1,0 +1,18 @@
+{
+  "watch": [
+    "src"
+  ],
+  "ext": "ts",
+  "ignore": [
+    "src/**/*.spec.ts",
+    "node_modules"
+  ],
+  "exec": "tsx",
+  "env": {
+    "NODE_ENV": "development"
+  },
+  "delay": 50,
+  "verbose": false,
+  "legacyWatch": false
+}
+

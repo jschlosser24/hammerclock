@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {View, Pressable, Text} from 'react-native';
+import {Pressable, Text, TextInput, View} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {Database} from '@/lib/database.types';
 import {InvoiceItem} from '@/hooks/useInvoice';
@@ -16,9 +16,11 @@ interface BulkInvoiceClientCardProps {
     isSelected: boolean;
     selectedWorkLogs: Set<string>;
     selectedMaterials: Set<string>;
+    materialPartialPayments: Record<string, number>;
     onClientToggle: (clientId: string) => void;
     onWorkLogToggle: (clientId: string, workLogId: string) => void;
     onMaterialToggle: (clientId: string, materialId: string) => void;
+    onMaterialPartialPaymentChange: (materialId: string, amount: number) => void;
     onSelectAllItems: (
         clientId: string,
         workLogIds: string[],
@@ -35,9 +37,11 @@ export function BulkInvoiceClientCard({
                                           isSelected,
                                           selectedWorkLogs,
                                           selectedMaterials,
+                                          materialPartialPayments,
                                           onClientToggle,
                                           onWorkLogToggle,
                                           onMaterialToggle,
+                                          onMaterialPartialPaymentChange,
                                           onSelectAllItems,
                                           onDeselectAllItems,
                                       }: BulkInvoiceClientCardProps) {
@@ -48,6 +52,7 @@ export function BulkInvoiceClientCard({
     // Auto-select all items when client is selected, deselect when unselected
     React.useEffect(() => {
         if (isSelected) {
+            setExpanded(true);
             // Select all work logs
             workLogs.forEach((log) => {
                 if (!selectedWorkLogs.has(log.id)) {
@@ -63,6 +68,7 @@ export function BulkInvoiceClientCard({
             setSelectAllWorkLogs(true);
             setSelectAllMaterials(true);
         } else {
+            setExpanded(false);
             // Deselect all work logs
             workLogs.forEach((log) => {
                 if (selectedWorkLogs.has(log.id)) {
@@ -229,57 +235,126 @@ export function BulkInvoiceClientCard({
                         </View>
                     )}
 
-                    {/* Material Items Section */}
+                    {/* Material Items & Partial Payments Container */}
                     {materialItems.length > 0 && (
-                        <View>
-                            <View className="flex-row items-center justify-between mb-3">
-                                <Text className="font-semibold text-foreground dark:text-foreground-dark">
-                                    Material Items ({selectedMaterials.size}/{materialItems.length})
-                                </Text>
-                                <Pressable
-                                    onPress={handleSelectAllMaterials}
-                                    className="px-2 py-1 rounded bg-muted/20"
-                                >
-                                    <Text className="text-xs text-primary font-semibold">
-                                        {selectAllMaterials ? 'Clear All' : 'Select All'}
+                        <View className="flex-row gap-4 items-stretch">
+                            {/* Material Items Section */}
+                            <View className="flex-1">
+                                <View className="flex-row items-center justify-between mb-3">
+                                    <Text className="font-semibold text-foreground dark:text-foreground-dark">
+                                        Material Items ({selectedMaterials.size}/{materialItems.length})
                                     </Text>
-                                </Pressable>
-                            </View>
-                            <View className="bg-muted/5 rounded">
-                                {materialItems.map((item) => (
                                     <Pressable
-                                        key={item.id}
-                                        onPress={() => onMaterialToggle(client.id, item.id)}
-                                        className="flex-row items-center p-3 border-b border-border dark:border-border-dark last:border-b-0"
+                                        onPress={handleSelectAllMaterials}
+                                        className="px-2 py-1 rounded bg-muted/20"
                                     >
-                                        <View
-                                            className={`w-4 h-4 rounded border-2 mr-3 ${
-                                                selectedMaterials.has(item.id)
-                                                    ? 'bg-primary border-primary'
-                                                    : 'border-gray-300'
-                                            }`}
-                                        />
-                                        <View className="flex-1">
-                                            <Text
-                                                className="text-sm font-medium text-foreground dark:text-foreground-dark">
-                                                {item.item_name}
-                                            </Text>
-                                            <Text className="text-xs text-muted dark:text-muted-dark">
-                                                Qty: {item.quantity}
-                                            </Text>
-                                        </View>
-                                        <View className="flex-row items-center">
-                                            <Text className="text-xs text-muted dark:text-muted-dark">
-                                                {item.quantity}&nbsp;x&nbsp;${item.unit_price.toFixed(2)}&nbsp;=&nbsp;
-                                            </Text>
-                                            <Text
-                                                className="text-sm font-semibold text-foreground dark:text-foreground-dark">
-                                                ${(item.quantity * item.unit_price).toFixed(2)}
-                                            </Text>
-                                        </View>
+                                        <Text className="text-xs text-primary font-semibold">
+                                            {selectAllMaterials ? 'Clear All' : 'Select All'}
+                                        </Text>
                                     </Pressable>
-                                ))}
+                                </View>
+                                <View className="bg-muted/5 rounded flex-1">
+                                    {materialItems.map((item) => (
+                                        <Pressable
+                                            key={item.id}
+                                            onPress={() => onMaterialToggle(client.id, item.id)}
+                                            className="flex-row items-center p-3 border-b border-border dark:border-border-dark last:border-b-0"
+                                        >
+                                            <View
+                                                className={`w-4 h-4 rounded border-2 mr-3 ${
+                                                    selectedMaterials.has(item.id)
+                                                        ? 'bg-primary border-primary'
+                                                        : 'border-gray-300'
+                                                }`}
+                                            />
+                                            <View className="flex-1">
+                                                <Text
+                                                    className="text-sm font-medium text-foreground dark:text-foreground-dark">
+                                                    {item.item_name}
+                                                </Text>
+                                                <Text className="text-xs text-muted dark:text-muted-dark">
+                                                    Qty: {item.quantity}
+                                                </Text>
+                                            </View>
+                                            <View className="flex-row items-center">
+                                                <Text className="text-xs text-muted dark:text-muted-dark">
+                                                    {item.quantity}&nbsp;x&nbsp;${item.unit_price.toFixed(2)}&nbsp;=&nbsp;
+                                                </Text>
+                                                <Text
+                                                    className="text-sm font-semibold text-foreground dark:text-foreground-dark">
+                                                    ${(item.quantity * item.unit_price).toFixed(2)}
+                                                </Text>
+                                            </View>
+                                        </Pressable>
+                                    ))}
+                                </View>
                             </View>
+
+                            {/* Material Partial Payments */}
+                            {selectedMaterials.size > 0 && (
+                                <View className="flex-1 p-4 bg-muted/5 rounded">
+                                    <Text
+                                        className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-3">
+                                        Partial Payments&nbsp;
+                                        <Text
+                                            className="text-xs font-semibold text-foreground dark:text-foreground-dark mb-3">
+                                            (Optional)
+                                        </Text>
+                                    </Text>
+                                    <Text className="text-xs text-muted dark:text-muted-dark mb-3">
+                                        Enter amount due for each item. Leave blank for full amount.
+                                    </Text>
+                                    {materialItems
+                                        .filter((item) => selectedMaterials.has(item.id))
+                                        .map((item) => (
+                                            <View key={item.id}
+                                                  className="mb-3 pb-3 border-b border-border dark:border-border-dark last:border-b-0">
+                                                <View className="flex-row justify-between items-center mb-2">
+                                                    <Text
+                                                        className="flex-1 font-semibold text-foreground dark:text-foreground-dark text-sm">
+                                                        {item.item_name}
+                                                    </Text>
+                                                    <Text className="text-xs text-muted dark:text-muted-dark">
+                                                        Total: ${(item.quantity * item.unit_price).toFixed(2)}
+                                                    </Text>
+                                                </View>
+                                                <View className="flex-row items-center gap-2">
+                                                    <Text className="text-xs text-muted dark:text-muted-dark min-w-fit">Due:
+                                                        $</Text>
+                                                    <TextInput
+                                                        value={materialPartialPayments[item.id]?.toString() || ''}
+                                                        onChangeText={(text) => {
+                                                            const cleaned = text.replace(/[^0-9.]/g, '');
+                                                            const parts = cleaned.split('.');
+                                                            if (parts.length <= 2) {
+                                                                const formatted = parts.length === 2
+                                                                    ? parts[0] + '.' + parts[1].substring(0, 2)
+                                                                    : parts[0];
+                                                                let amount = formatted === '' ? 0 : parseFloat(formatted);
+                                                                const itemTotal = item.quantity * item.unit_price;
+                                                                // Prevent amount from exceeding the total
+                                                                if (amount > itemTotal) {
+                                                                    amount = itemTotal;
+                                                                }
+                                                                onMaterialPartialPaymentChange(item.id, amount);
+                                                            }
+                                                        }}
+                                                        placeholder="0.00"
+                                                        keyboardType="decimal-pad"
+                                                        className="flex-1 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded border border-border dark:border-border-dark px-2 py-1 text-sm"
+                                                    />
+                                                    <Pressable
+                                                        onPress={() => onMaterialPartialPaymentChange(item.id, 0)}
+                                                        className="px-2 py-1 bg-muted/20 rounded active:opacity-70"
+                                                    >
+                                                        <Text
+                                                            className="text-xs text-muted dark:text-muted-dark font-semibold">Clear</Text>
+                                                    </Pressable>
+                                                </View>
+                                            </View>
+                                        ))}
+                                </View>
+                            )}
                         </View>
                     )}
 

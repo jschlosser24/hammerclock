@@ -1,24 +1,11 @@
 import React, {useEffect, useState} from 'react';
-import {
-    View,
-    ScrollView,
-    Text,
-    Pressable,
-    ActivityIndicator,
-    Platform,
-    Modal,
-} from 'react-native';
+import {ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View,} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
 import {Calendar} from 'react-native-calendars';
 import {useUser} from '@/hooks/useUser';
 import {useAuth} from '@clerk/clerk-expo';
-import {
-    generateInvoicePDF,
-    generateInvoiceNumber,
-    generateDueDate,
-    InvoiceFormat,
-} from '@/lib/invoiceGenerator';
+import {generateDueDate, generateInvoiceNumber, generateInvoicePDF, InvoiceFormat,} from '@/lib/invoiceGenerator';
 import {createAndDownloadZip} from '@/lib/zipExport';
 import {useSnackbar} from '@/lib/SnackbarContext';
 import {useColorScheme} from '@/components/useColorScheme';
@@ -67,6 +54,10 @@ export default function BulkInvoiceTab() {
     const [isGenerating, setIsGenerating] = useState(false);
     const [showStartDatePicker, setShowStartDatePicker] = useState(false);
     const [showEndDatePicker, setShowEndDatePicker] = useState(false);
+    const [taxPercent, setTaxPercent] = useState('0.00');
+    const [materialPartialPaymentsByClient, setMaterialPartialPaymentsByClient] = useState<{
+        [clientId: string]: { [materialId: string]: number }
+    }>({});
 
     // Fetch user data when userId changes
     useEffect(() => {
@@ -117,7 +108,9 @@ export default function BulkInvoiceTab() {
                             (item.type === 'material' && clientItems.materialIds.has(item.id))
                     );
 
-                    const total = selectedItems.reduce((sum, item) => sum + item.total, 0);
+                    const subtotal = selectedItems.reduce((sum, item) => sum + item.total, 0);
+                    const taxAmount = subtotal * (parseFloat(taxPercent) || 0) / 100;
+                    const total = subtotal + taxAmount;
 
                     // Generate invoice metadata
                     const invoiceNumber = generateInvoiceNumber(
@@ -131,15 +124,18 @@ export default function BulkInvoiceTab() {
                         client,
                         user,
                         items: selectedItems,
+                        subtotal,
+                        taxPercent: parseFloat(taxPercent) || 0,
                         total,
                         invoiceNumber,
                         invoiceDate: endDate,
                         dueDate,
                         format: selectedFormat,
+                        materialPartialPayments: materialPartialPaymentsByClient[clientId] || {},
                     });
 
                     pdfFiles.push({
-                        name: `invoice-${client.last_name}-${client.first_name}-${invoiceNumber}.pdf`,
+                        name: `${invoiceNumber}.pdf`,
                         blob: pdfBlob,
                     });
                 } catch (error) {
@@ -603,9 +599,16 @@ export default function BulkInvoiceTab() {
                                         isSelected={isClientSelected(client.id)}
                                         selectedWorkLogs={clientItems.workLogIds}
                                         selectedMaterials={clientItems.materialIds}
+                                        materialPartialPayments={materialPartialPaymentsByClient[client.id] || {}}
                                         onClientToggle={toggleClient}
                                         onWorkLogToggle={toggleClientWorkLog}
                                         onMaterialToggle={toggleClientMaterial}
+                                        onMaterialPartialPaymentChange={(materialId, amount) => {
+                                            const clientPayments = materialPartialPaymentsByClient[client.id] || {};
+                                            const updatedPayments = {...materialPartialPaymentsByClient};
+                                            updatedPayments[client.id] = {...clientPayments, [materialId]: amount};
+                                            setMaterialPartialPaymentsByClient(updatedPayments);
+                                        }}
                                         onSelectAllItems={(clientId, workLogIds, materialIds) => {
                                             // This is handled by the toggle functions
                                         }}
@@ -636,6 +639,43 @@ export default function BulkInvoiceTab() {
                     {/* Action Button */}
                     {!loading && clients.length > 0 && (
                         <>
+                            {/* Tax Input */}
+                            <View className="bg-card dark:bg-card-dark rounded-lg p-4 mb-4">
+                                <View className="flex-row justify-between items-center mb-3">
+                                    <Text className="text-sm text-muted dark:text-muted-dark font-semibold">
+                                        Tax
+                                    </Text>
+                                    <View className="flex-row items-center gap-2 w-1/3">
+                                        <Pressable
+                                            onPress={() => setTaxPercent('0.00')}
+                                            className="px-2 py-1 bg-muted/20 rounded active:opacity-70"
+                                        >
+                                            <Text
+                                                className="text-xs text-muted dark:text-muted-dark font-semibold">Reset</Text>
+                                        </Pressable>
+                                        <TextInput
+                                            value={taxPercent}
+                                            onChangeText={(text) => {
+                                                // Allow only numbers and one decimal point, limit to 2 decimal places
+                                                const cleaned = text.replace(/[^0-9.]/g, '');
+                                                const parts = cleaned.split('.');
+                                                if (parts.length <= 2) {
+                                                    const formatted = parts.length === 2
+                                                        ? parts[0] + '.' + parts[1].substring(0, 2)
+                                                        : parts[0];
+                                                    setTaxPercent(formatted === '' ? '0' : formatted);
+                                                }
+                                            }}
+                                            placeholder="0.00"
+                                            keyboardType="decimal-pad"
+                                            className="flex-1 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded border border-border dark:border-border-dark px-3 py-2 text-right"
+                                        />
+                                        <Text
+                                            className="text-foreground dark:text-foreground-dark font-semibold ml-1">%</Text>
+                                    </View>
+                                </View>
+                            </View>
+
                             {selectedClientIds.size === 0 && (
                                 <View
                                     className="bg-red-100 dark:bg-red-900/30 border border-red-300 dark:border-red-700 rounded-lg p-3 mb-4 flex-row items-center gap-2">

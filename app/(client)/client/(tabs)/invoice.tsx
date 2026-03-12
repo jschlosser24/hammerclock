@@ -1,29 +1,21 @@
 import React, {useEffect, useState} from 'react';
-import {
-    View,
-    ScrollView,
-    Text,
-    Pressable,
-    ActivityIndicator,
-    Platform,
-    Modal,
-} from 'react-native';
+import {ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View,} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useLocalSearchParams} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
 import {Calendar} from 'react-native-calendars';
-import {useInvoice, InvoiceItem} from '@/hooks/useInvoice';
+import {InvoiceItem, useInvoice} from '@/hooks/useInvoice';
 import {useInvoiceSelection} from '@/hooks/useInvoiceSelection';
 import {useClient} from '@/hooks/useClient';
 import {useUser} from '@/hooks/useUser';
 import {useAuth} from '@clerk/clerk-expo';
 import {
-    generateInvoicePDF,
     downloadInvoicePDF,
-    printInvoice,
-    generateInvoiceNumber,
     generateDueDate,
+    generateInvoiceNumber,
+    generateInvoicePDF,
     InvoiceFormat,
+    printInvoice,
 } from '@/lib/invoiceGenerator';
 import {useSnackbar} from '@/lib/SnackbarContext';
 import {useColorScheme} from '@/components/useColorScheme';
@@ -59,6 +51,8 @@ export default function InvoiceTab() {
     const [invoiceItems, setInvoiceItems] = useState<InvoiceItem[]>([]);
     const [showStartDatePicker, setShowStartDatePicker] = useState(false);
     const [showEndDatePicker, setShowEndDatePicker] = useState(false);
+    const [taxPercent, setTaxPercent] = useState('0.00');
+    const [materialPartialPayments, setMaterialPartialPayments] = useState<{ [key: string]: number }>({});
 
     // Fetch client data when client ID changes
     useEffect(() => {
@@ -131,7 +125,9 @@ export default function InvoiceTab() {
                     (item.type === 'material' && selectedMaterialIds.has(item.id))
             );
 
-            const total = selectedItems.reduce((sum, item) => sum + item.total, 0);
+            const subtotal = selectedItems.reduce((sum, item) => sum + item.total, 0);
+            const taxAmount = subtotal * (parseFloat(taxPercent) || 0) / 100;
+            const total = subtotal + taxAmount;
 
             // Generate invoice metadata
             const invoiceNumber = generateInvoiceNumber(client.last_name + client.first_name, endDate);
@@ -142,11 +138,14 @@ export default function InvoiceTab() {
                 client,
                 user,
                 items: selectedItems,
+                subtotal,
+                taxPercent: parseFloat(taxPercent) || 0,
                 total,
                 invoiceNumber,
                 invoiceDate: endDate,
                 dueDate,
                 format: selectedFormat,
+                materialPartialPayments: Object.keys(materialPartialPayments).length > 0 ? materialPartialPayments : undefined,
             });
 
             // Perform action
@@ -180,7 +179,9 @@ export default function InvoiceTab() {
             (item.type === 'work' && selectedWorkLogIds.has(item.id)) ||
             (item.type === 'material' && selectedMaterialIds.has(item.id))
     );
-    const selectedTotal = selectedItems.reduce((sum, item) => sum + item.total, 0);
+    const selectedSubtotal = selectedItems.reduce((sum, item) => sum + item.total, 0);
+    const selectedTaxAmount = selectedSubtotal * (parseFloat(taxPercent) || 0) / 100;
+    const selectedTotal = selectedSubtotal + selectedTaxAmount;
 
 
     return (
@@ -602,101 +603,262 @@ export default function InvoiceTab() {
                         </>
                     )}
 
-                    {/* Material Items Section */}
+                    {/* Material Items & Partial Payments Container */}
                     {materialItems.length > 0 && (
-                        <>
-                            <View className="flex-row items-center justify-between mb-4">
-                                <Text className="text-lg font-bold text-foreground dark:text-foreground-dark">
-                                    Material Items
-                                </Text>
-                                <Pressable
-                                    onPress={() => setSelectAllMaterials(!selectAllMaterials)}
-                                    className="flex-row items-center"
-                                >
-                                    <Text className="text-xs text-primary mr-2">
-                                        {selectAllMaterials ? 'Deselect All' : 'Select All'}
+                        <View className="flex-row gap-4 mb-4 items-stretch">
+                            {/* Material Items Section */}
+                            <View className="flex-1">
+                                <View className="flex-row items-center justify-between mb-4">
+                                    <Text className="text-lg font-bold text-foreground dark:text-foreground-dark">
+                                        Material Items
                                     </Text>
-                                </Pressable>
-                            </View>
-                            <View className="bg-card dark:bg-card-dark rounded-lg p-4 mb-4">
-                                {materialItems.map((item) => (
                                     <Pressable
-                                        key={item.id}
-                                        onPress={() => toggleMaterial(item.id)}
-                                        className="flex-row items-center p-3 border-b border-border dark:border-border-dark last:border-b-0"
+                                        onPress={() => setSelectAllMaterials(!selectAllMaterials)}
+                                        className="flex-row items-center"
                                     >
-                                        <View
-                                            className={`w-5 h-5 rounded border-2 mr-3 ${
-                                                selectedMaterialIds.has(item.id)
-                                                    ? 'bg-primary border-primary'
-                                                    : 'border-gray-300'
-                                            }`}
-                                        />
-                                        <Text
-                                            className="flex-1 font-semibold text-foreground dark:text-foreground-dark">
-                                            {item.item_name}
+                                        <Text className="text-xs text-primary mr-2">
+                                            {selectAllMaterials ? 'Deselect All' : 'Select All'}
                                         </Text>
-                                        <View className="flex-row items-center">
-                                            <Text className="text-xs text-muted dark:text-muted-dark text-right">
-                                                {item.quantity}&nbsp;x&nbsp;
-                                            </Text>
-                                            <Text className="text-xs text-muted dark:text-muted-dark text-right">
-                                                ${item.unit_price.toFixed(2)}&nbsp;=&nbsp;
-                                            </Text>
-                                            <Text
-                                                className="font-semibold text-foreground dark:text-foreground-dark text-right">
-                                                ${(item.quantity * item.unit_price).toFixed(2)}
-                                            </Text>
-                                        </View>
                                     </Pressable>
-                                ))}
+                                </View>
+                                <View className="bg-card dark:bg-card-dark rounded-lg p-4 flex-1 flex-col">
+                                    <View className="flex-1">
+                                        {materialItems.map((item) => (
+                                            <Pressable
+                                                key={item.id}
+                                                onPress={() => toggleMaterial(item.id)}
+                                                className="flex-row items-center p-3 border-b border-border dark:border-border-dark last:border-b-0"
+                                            >
+                                                <View
+                                                    className={`w-5 h-5 rounded border-2 mr-3 ${
+                                                        selectedMaterialIds.has(item.id)
+                                                            ? 'bg-primary border-primary'
+                                                            : 'border-gray-300'
+                                                    }`}
+                                                />
+                                                <Text
+                                                    className="flex-1 font-semibold text-foreground dark:text-foreground-dark">
+                                                    {item.item_name}
+                                                </Text>
+                                                <View className="flex-row items-center">
+                                                    <Text
+                                                        className="text-xs text-muted dark:text-muted-dark text-right">
+                                                        {item.quantity}&nbsp;x&nbsp;
+                                                    </Text>
+                                                    <Text
+                                                        className="text-xs text-muted dark:text-muted-dark text-right">
+                                                        ${item.unit_price.toFixed(2)}&nbsp;=&nbsp;
+                                                    </Text>
+                                                    <Text
+                                                        className="font-semibold text-foreground dark:text-foreground-dark text-right">
+                                                        ${(item.quantity * item.unit_price).toFixed(2)}
+                                                    </Text>
+                                                </View>
+                                            </Pressable>
+                                        ))}
+                                    </View>
+                                    {materialItems.length > 0 && (
+                                        <View className="mt-3 pt-3 border-t border-border dark:border-border-dark">
+                                            <View className="flex-row justify-between items-center">
+                                                <Text
+                                                    className="text-sm font-semibold text-foreground dark:text-foreground-dark">
+                                                    Total:
+                                                </Text>
+                                                <Text className="text-sm font-bold text-primary">
+                                                    ${materialItems.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0).toFixed(2)}
+                                                </Text>
+                                            </View>
+                                        </View>
+                                    )}
+                                </View>
                             </View>
-                        </>
+
+                            {/* Material Partial Payments */}
+                            <View className="flex-1">
+                                <Text className="text-lg font-bold text-foreground dark:text-foreground-dark mb-4">
+                                    Partial Payments&nbsp;
+                                    <Text
+                                        className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-3">
+                                        (Optional)
+                                    </Text>
+                                </Text>
+                                <View className="bg-card dark:bg-card-dark rounded-lg p-4 flex-1">
+                                    <Text className="text-xs text-muted dark:text-muted-dark mb-3">
+                                        Enter amount due for each item. Leave blank for full amount.
+                                    </Text>
+                                    {materialItems
+                                        .filter((item) => selectedMaterialIds.has(item.id))
+                                        .map((item) => (
+                                            <View key={item.id}
+                                                  className="mb-3 pb-3 border-b border-border dark:border-border-dark last:border-b-0">
+                                                <View className="flex-row justify-between items-center mb-2">
+                                                    <Text
+                                                        className="flex-1 font-semibold text-foreground dark:text-foreground-dark text-sm">
+                                                        {item.item_name}
+                                                    </Text>
+                                                    <Text className="text-xs text-muted dark:text-muted-dark">
+                                                        Total: ${(item.quantity * item.unit_price).toFixed(2)}
+                                                    </Text>
+                                                </View>
+                                                <View className="flex-row items-center gap-2">
+                                                    <Text className="text-xs text-muted dark:text-muted-dark min-w-fit">Due:
+                                                        $</Text>
+                                                    <TextInput
+                                                        value={materialPartialPayments[item.id]?.toString() || ''}
+                                                        onChangeText={(text) => {
+                                                            const cleaned = text.replace(/[^0-9.]/g, '');
+                                                            const parts = cleaned.split('.');
+                                                            if (parts.length <= 2) {
+                                                                const formatted = parts.length === 2
+                                                                    ? parts[0] + '.' + parts[1].substring(0, 2)
+                                                                    : parts[0];
+                                                                let amount = formatted === '' ? 0 : parseFloat(formatted);
+                                                                const itemTotal = item.quantity * item.unit_price;
+                                                                // Prevent amount from exceeding the total
+                                                                if (amount > itemTotal) {
+                                                                    amount = itemTotal;
+                                                                }
+                                                                setMaterialPartialPayments({
+                                                                    ...materialPartialPayments,
+                                                                    [item.id]: amount,
+                                                                });
+                                                            }
+                                                        }}
+                                                        placeholder="0.00"
+                                                        keyboardType="decimal-pad"
+                                                        className="flex-1 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded border border-border dark:border-border-dark px-2 py-1 text-sm"
+                                                    />
+                                                    <Pressable
+                                                        onPress={() => {
+                                                            const newPayments = {...materialPartialPayments};
+                                                            delete newPayments[item.id];
+                                                            setMaterialPartialPayments(newPayments);
+                                                        }}
+                                                        className="px-2 py-1 bg-muted/20 rounded active:opacity-70"
+                                                    >
+                                                        <Text
+                                                            className="text-xs text-muted dark:text-muted-dark font-semibold">Clear</Text>
+                                                    </Pressable>
+                                                </View>
+                                            </View>
+                                        ))}
+                                </View>
+                            </View>
+                        </View>
                     )}
 
-                    {/* Summary */}
+                    {/* Tax Input */}
                     <View className="bg-card dark:bg-card-dark rounded-lg p-4 mb-4">
                         <View className="flex-row justify-between items-center mb-3">
-                            <Text className="text-sm text-muted dark:text-muted-dark">
-                                Selected Items:
+                            <Text className="text-sm text-muted dark:text-muted-dark font-semibold">
+                                Tax
                             </Text>
-                            <Text className="font-bold text-foreground dark:text-foreground-dark">
-                                {selectedItems.length}
-                            </Text>
+                            <View className="flex-row items-center gap-2 w-1/3">
+                                <Pressable
+                                    onPress={() => setTaxPercent('0.00')}
+                                    className="px-2 py-1 bg-muted/20 rounded active:opacity-70"
+                                >
+                                    <Text className="text-xs text-muted dark:text-muted-dark font-semibold">Reset</Text>
+                                </Pressable>
+                                <TextInput
+                                    value={taxPercent}
+                                    onChangeText={(text) => {
+                                        // Allow only numbers and one decimal point, limit to 2 decimal places
+                                        const cleaned = text.replace(/[^0-9.]/g, '');
+                                        const parts = cleaned.split('.');
+                                        if (parts.length <= 2) {
+                                            const formatted = parts.length === 2
+                                                ? parts[0] + '.' + parts[1].substring(0, 2)
+                                                : parts[0];
+                                            setTaxPercent(formatted === '' ? '0' : formatted);
+                                        }
+                                    }}
+                                    placeholder="0.00"
+                                    keyboardType="decimal-pad"
+                                    className="flex-1 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded border border-border dark:border-border-dark px-3 py-2 text-right"
+                                />
+                                <Text className="text-foreground dark:text-foreground-dark font-semibold ml-1">%</Text>
+                            </View>
                         </View>
-                        <View
-                            className="flex-row justify-between items-center border-t border-border dark:border-border-dark pt-3">
-                            <Text className="text-lg font-bold text-foreground dark:text-foreground-dark">
-                                Total:
-                            </Text>
-                            <Text className="text-lg font-bold text-primary">
-                                ${selectedTotal.toFixed(2)}
-                            </Text>
+                        <View className="mt-3 pt-3 border-t border-border dark:border-border-dark">
+                            <View className="flex-row justify-between items-center mb-2">
+                                <Text className="text-sm text-muted dark:text-muted-dark">
+                                    Subtotal ({selectedItems.length} items):
+                                </Text>
+                                <Text className="font-semibold text-foreground dark:text-foreground-dark">
+                                    ${selectedSubtotal.toFixed(2)}
+                                </Text>
+                            </View>
+                            {parseFloat(taxPercent) > 0 && (
+                                <View className="flex-row justify-between items-center mb-2">
+                                    <Text className="text-sm text-muted dark:text-muted-dark">
+                                        Tax ({taxPercent}%):
+                                    </Text>
+                                    <Text className="font-semibold text-foreground dark:text-foreground-dark">
+                                        ${selectedTaxAmount.toFixed(2)}
+                                    </Text>
+                                </View>
+                            )}
+                            <View
+                                className="flex-row justify-between items-center border-t border-border dark:border-border-dark pt-2">
+                                <Text className="text-lg font-bold text-foreground dark:text-foreground-dark">
+                                    Total:
+                                </Text>
+                                <Text className="text-lg font-bold text-primary">
+                                    ${selectedTotal.toFixed(2)}
+                                </Text>
+                            </View>
                         </View>
                     </View>
 
                     {/* Action Buttons */}
-                    <Pressable
-                        onPress={() => handleGenerateInvoice('print')}
-                        disabled={isGenerating}
-                        className="bg-primary rounded-lg p-4 flex-row items-center justify-center disabled:opacity-50"
-                    >
-                        {isGenerating ? (
-                            <ActivityIndicator color="#fff"/>
-                        ) : (
-                            <>
-                                <Ionicons
-                                    name="print"
-                                    size={20}
-                                    color="#fff"
-                                    style={{marginRight: 8}}
-                                />
-                                <Text className="text-white font-bold text-base">
-                                    Print / Save as PDF
-                                </Text>
-                            </>
-                        )}
-                    </Pressable>
+                    <View className="flex-row gap-3">
+                        {/* Download Button */}
+                        <Pressable
+                            onPress={() => handleGenerateInvoice('download')}
+                            disabled={isGenerating}
+                            className="flex-1 bg-primary rounded-lg p-4 flex-row items-center justify-center disabled:opacity-50"
+                        >
+                            {isGenerating ? (
+                                <ActivityIndicator color="#fff"/>
+                            ) : (
+                                <>
+                                    <Ionicons
+                                        name="download"
+                                        size={20}
+                                        color="#fff"
+                                        style={{marginRight: 8}}
+                                    />
+                                    <Text className="text-white font-bold text-base">
+                                        Download
+                                    </Text>
+                                </>
+                            )}
+                        </Pressable>
+
+                        {/* Print Button */}
+                        <Pressable
+                            onPress={() => handleGenerateInvoice('print')}
+                            disabled={isGenerating}
+                            className="flex-1 bg-blue-600 rounded-lg p-4 flex-row items-center justify-center disabled:opacity-50"
+                        >
+                            {isGenerating ? (
+                                <ActivityIndicator color="#fff"/>
+                            ) : (
+                                <>
+                                    <Ionicons
+                                        name="print"
+                                        size={20}
+                                        color="#fff"
+                                        style={{marginRight: 8}}
+                                    />
+                                    <Text className="text-white font-bold text-base">
+                                        Print
+                                    </Text>
+                                </>
+                            )}
+                        </Pressable>
+                    </View>
 
                     {/* Empty State */}
                     {workLogs.length === 0 && materialItems.length === 0 && (

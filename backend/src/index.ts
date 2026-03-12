@@ -96,7 +96,9 @@ function formatCurrency(amount: number): string {
 }
 
 function formatDate(dateString: string): string {
-    const date = new Date(dateString);
+    // Parse the date string (YYYY-MM-DD format) as local date, not UTC
+    const [year, month, day] = dateString.split('-').map(Number);
+    const date = new Date(year, month - 1, day);
     return date.toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'long',

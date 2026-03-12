@@ -23,7 +23,6 @@ import {useUser} from '@/hooks/useUser';
 import {useAuth} from '@clerk/clerk-expo';
 import {
     downloadInvoicePDF,
-    generateDueDate,
     generateInvoiceNumber,
     generateInvoicePDF,
     InvoiceFormat,
@@ -49,13 +48,22 @@ export default function InvoiceTab() {
     const {selectedWorkLogIds, selectedMaterialIds, toggleWorkLog, toggleMaterial} =
         useInvoiceSelection();
 
+    // Helper function to get local date in YYYY-MM-DD format
+    const getLocalDateString = (date: Date): string => {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    };
+
     // Local state
     const [startDate, setStartDate] = useState(
-        new Date(new Date().setMonth(new Date().getMonth() - 1))
-            .toISOString()
-            .split('T')[0]
+        getLocalDateString(new Date(new Date().setMonth(new Date().getMonth() - 1)))
     );
-    const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]);
+    const [endDate, setEndDate] = useState(getLocalDateString(new Date()));
+    const [dueDate, setDueDate] = useState(
+        getLocalDateString(new Date(new Date().setMonth(new Date().getMonth() + 1)))
+    );
     const [selectedFormat, setSelectedFormat] = useState<InvoiceFormat>('format-b');
     const [isGenerating, setIsGenerating] = useState(false);
     const [selectAllWorkLogs, setSelectAllWorkLogs] = useState(true);
@@ -63,6 +71,7 @@ export default function InvoiceTab() {
     const [invoiceItems, setInvoiceItems] = useState<InvoiceItem[]>([]);
     const [showStartDatePicker, setShowStartDatePicker] = useState(false);
     const [showEndDatePicker, setShowEndDatePicker] = useState(false);
+    const [showDueDatePicker, setShowDueDatePicker] = useState(false);
     const [taxPercent, setTaxPercent] = useState('0.00');
     const [materialPartialPayments, setMaterialPartialPayments] = useState<{ [key: string]: number }>({});
 
@@ -143,7 +152,6 @@ export default function InvoiceTab() {
 
             // Generate invoice metadata
             const invoiceNumber = generateInvoiceNumber(client.last_name + client.first_name, endDate);
-            const dueDate = generateDueDate(endDate);
 
             // Generate PDF
             const pdfBlob = await generateInvoicePDF({
@@ -155,7 +163,7 @@ export default function InvoiceTab() {
                 total,
                 invoiceNumber,
                 invoiceDate: endDate,
-                dueDate,
+                dueDate: dueDate,
                 format: selectedFormat,
                 materialPartialPayments: Object.keys(materialPartialPayments).length > 0 ? materialPartialPayments : undefined,
             });
@@ -236,6 +244,26 @@ export default function InvoiceTab() {
                             <View className="flex-row items-center justify-between">
                                 <Text className="text-foreground dark:text-foreground-dark font-semibold">
                                     {formatDateDisplay(endDate)}
+                                </Text>
+                                <Ionicons
+                                    name="calendar"
+                                    size={20}
+                                    color="#059669"
+                                />
+                            </View>
+                        </Pressable>
+
+                        {/* Due Date Picker */}
+                        <Pressable
+                            onPress={() => setShowDueDatePicker(true)}
+                            className="flex-1 bg-card dark:bg-card-dark rounded-lg p-4 border border-border dark:border-border-dark active:opacity-70"
+                        >
+                            <Text className="text-xs font-semibold text-muted dark:text-muted-dark mb-2">
+                                Due Date
+                            </Text>
+                            <View className="flex-row items-center justify-between">
+                                <Text className="text-foreground dark:text-foreground-dark font-semibold">
+                                    {formatDateDisplay(dueDate)}
                                 </Text>
                                 <Ionicons
                                     name="calendar"
@@ -424,130 +452,465 @@ export default function InvoiceTab() {
                         </Pressable>
                     </Modal>
 
+                    {/* Due Date Picker Modal */}
+                    <Modal
+                        visible={showDueDatePicker}
+                        transparent
+                        animationType="fade"
+                        onRequestClose={() => setShowDueDatePicker(false)}
+                    >
+                        <Pressable
+                            onPress={() => setShowDueDatePicker(false)}
+                            className="flex-1 bg-black/50 items-center justify-center"
+                            style={{backgroundColor: 'rgba(0, 0, 0, 0.5)'}}
+                        >
+                            <Pressable
+                                onPress={(e) => e.stopPropagation()}
+                                className={`rounded-lg p-4 m-4 w-80 ${isDark ? 'bg-gray-800' : 'bg-white'}`}
+                                style={{backgroundColor: isDark ? '#1f2937' : '#ffffff'}}
+                            >
+                                <Text className={`text-lg font-bold mb-4 ${isDark ? 'text-white' : 'text-foreground'}`}>
+                                    Select Due Date
+                                </Text>
+                                <Calendar
+                                    current={dueDate}
+                                    onDayPress={(day) => {
+                                        setDueDate(day.dateString);
+                                        setShowDueDatePicker(false);
+                                    }}
+                                    markedDates={{
+                                        [dueDate]: {
+                                            selected: true,
+                                            selectedColor: '#059669',
+                                            selectedTextColor: '#ffffff',
+                                        }
+                                    }}
+                                    theme={isDark ? {
+                                        backgroundColor: '#1e293b',
+                                        calendarBackground: '#1e293b',
+                                        textSectionTitleColor: '#f1f5f9',
+                                        textSectionTitleDisabledColor: '#64748b',
+                                        selectedDayBackgroundColor: '#059669',
+                                        selectedDayTextColor: '#ffffff',
+                                        todayTextColor: '#10b981',
+                                        dayTextColor: '#f1f5f9',
+                                        textDisabledColor: '#64748b',
+                                        dotColor: '#10b981',
+                                        selectedDotColor: '#ffffff',
+                                        arrowColor: '#059669',
+                                        disabledArrowColor: '#64748b',
+                                        monthTextColor: '#f1f5f9',
+                                        indicatorColor: '#059669',
+                                        textDayFontFamily: 'System',
+                                        textMonthFontFamily: 'System',
+                                        textDayHeaderFontFamily: 'System',
+                                        textDayFontSize: 16,
+                                        textMonthFontSize: 16,
+                                        textDayHeaderFontSize: 13,
+                                    } : {
+                                        backgroundColor: '#ffffff',
+                                        calendarBackground: '#ffffff',
+                                        textSectionTitleColor: '#0f172a',
+                                        textSectionTitleDisabledColor: '#d1d5db',
+                                        selectedDayBackgroundColor: '#059669',
+                                        selectedDayTextColor: '#ffffff',
+                                        todayTextColor: '#10b981',
+                                        dayTextColor: '#0f172a',
+                                        textDisabledColor: '#d1d5db',
+                                        dotColor: '#10b981',
+                                        selectedDotColor: '#ffffff',
+                                        arrowColor: '#059669',
+                                        disabledArrowColor: '#d1d5db',
+                                        monthTextColor: '#0f172a',
+                                        indicatorColor: '#059669',
+                                        textDayFontFamily: 'System',
+                                        textMonthFontFamily: 'System',
+                                        textDayHeaderFontFamily: 'System',
+                                        textDayFontSize: 16,
+                                        textMonthFontSize: 16,
+                                        textDayHeaderFontSize: 13,
+                                    }}
+                                />
+                                <Pressable
+                                    onPress={() => setShowDueDatePicker(false)}
+                                    className="mt-4 bg-primary rounded-lg p-3 items-center"
+                                >
+                                    <Text className="text-white font-semibold">Done</Text>
+                                </Pressable>
+                            </Pressable>
+                        </Pressable>
+                    </Modal>
+
                     {/* Format Selection */}
                     <Text className="text-lg font-bold text-foreground dark:text-foreground-dark mb-4">
                         Invoice Format
                     </Text>
-                    <View className="bg-card dark:bg-card-dark rounded-lg p-4 mb-4">
-                        {/* Professional Format */}
-                        <Pressable
-                            onPress={() => setSelectedFormat('format-b')}
-                            className={`flex-row items-center p-3 mb-4 rounded border-2 active:opacity-70 ${
-                                selectedFormat === 'format-b'
-                                    ? 'border-primary'
-                                    : 'border-border dark:border-border-dark'
-                            }`}
-                        >
-                            <View className="flex-1">
-                                <View className="flex-row items-center mb-2">
-                                    <View
-                                        className={`w-5 h-5 rounded border-2 mr-3 ${
-                                            selectedFormat === 'format-b'
-                                                ? 'bg-primary border-primary'
-                                                : 'border-gray-300'
-                                        }`}
-                                    />
-                                    <View>
-                                        <Text className="font-semibold text-foreground dark:text-foreground-dark">
-                                            Professional Format
-                                        </Text>
-                                        <Text className="text-xs text-muted dark:text-muted-dark">
-                                            Detailed layout with client info
-                                        </Text>
-                                    </View>
-                                </View>
-                            </View>
-                            {/* Preview */}
-                            <View
-                                className="w-32 h-40 bg-muted/10 dark:bg-muted/20 rounded border border-border dark:border-border-dark p-2 ml-4">
-                                {/* Mock Header */}
-                                <View className="mb-1 pb-1 border-b border-border dark:border-border-dark">
-                                    <Text
-                                        className="text-xs font-bold text-foreground dark:text-foreground-dark">INVOICE</Text>
-                                </View>
-                                {/* Mock Company */}
-                                <View className="mb-2">
-                                    <Text className="text-xs font-semibold text-foreground dark:text-foreground-dark">Your
-                                        Company</Text>
-                                    <Text className="text-xs text-muted dark:text-muted-dark">123 Main St</Text>
-                                </View>
-                                {/* Mock Bill To */}
-                                <View className="mb-2">
-                                    <Text className="text-xs font-semibold text-foreground dark:text-foreground-dark">Bill
-                                        To:</Text>
-                                    <Text className="text-xs text-muted dark:text-muted-dark">Client Name</Text>
-                                </View>
-                                {/* Mock Items */}
-                                <View className="flex-1 mb-1 pb-1 border-t border-border dark:border-border-dark">
-                                    <Text className="text-xs text-muted dark:text-muted-dark">Description... $100</Text>
-                                </View>
-                                {/* Mock Total */}
-                                <View className="pt-1 border-t border-border dark:border-border-dark">
-                                    <Text className="text-xs font-bold text-foreground dark:text-foreground-dark">Total:
-                                        $100.00</Text>
-                                </View>
-                            </View>
-                        </Pressable>
-
-                        {/* Classic Format */}
+                    <View className="flex-row gap-4 mb-6">
+                        {/* Classic Format - Format A */}
                         <Pressable
                             onPress={() => setSelectedFormat('format-a')}
-                            className={`flex-row items-center p-3 rounded border-2 active:opacity-70 ${
+                            className={`flex-1 rounded-lg overflow-hidden border-2 active:opacity-70 ${
                                 selectedFormat === 'format-a'
                                     ? 'border-primary'
                                     : 'border-border dark:border-border-dark'
                             }`}
                         >
-                            <View className="flex-1">
-                                <View className="flex-row items-center mb-2">
+                            {/* Header with selection */}
+                            <View
+                                className="bg-card dark:bg-card-dark p-3 border-b border-border dark:border-border-dark flex-row items-center">
+                                <View
+                                    className={`w-5 h-5 rounded border-2 mr-3 ${
+                                        selectedFormat === 'format-a'
+                                            ? 'bg-primary border-primary'
+                                            : 'border-gray-300'
+                                    }`}
+                                />
+                                <View className="flex-1">
+                                    <Text className="font-semibold text-foreground dark:text-foreground-dark text-sm">
+                                        Classic
+                                    </Text>
+                                    <Text className="text-xs text-muted dark:text-muted-dark">
+                                        Simple, clean layout
+                                    </Text>
+                                </View>
+                            </View>
+
+                            {/* Realistic Invoice Preview - Format A */}
+                            <View className="bg-white dark:bg-gray-900 p-2 aspect-[4/5]">
+                                {/* Header: Company name on left, INVOICE on right */}
+                                <View
+                                    className="mb-2 pb-2 border-b border-gray-300 dark:border-gray-600 flex-row justify-between items-start">
+                                    <Text className="text-xs font-bold text-foreground dark:text-foreground-dark">
+                                        Your Company
+                                    </Text>
+                                    <Text className="text-base font-bold text-foreground dark:text-foreground-dark">
+                                        INVOICE
+                                    </Text>
+                                </View>
+
+                                {/* Invoice #, Date, Due - Right aligned */}
+                                <View className="mb-2 text-xs">
+                                    <Text className="text-muted dark:text-muted-dark text-right">
+                                        Invoice #: INV-001
+                                    </Text>
+                                    <Text className="text-muted dark:text-muted-dark text-right">
+                                        Date: March 12, 2026
+                                    </Text>
+                                    <Text className="text-muted dark:text-muted-dark text-right">
+                                        Due: April 11, 2026
+                                    </Text>
+                                </View>
+
+                                {/* Bill To (left) and Contact (right) */}
+                                <View className="mb-2 pb-2 border-b border-gray-300 dark:border-gray-600 flex-row">
+                                    <View className="flex-1">
+                                        <Text
+                                            className="text-xs font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                            BILL TO:
+                                        </Text>
+                                        <Text className="text-xs text-muted dark:text-muted-dark leading-tight">
+                                            Client Name{'\n'}123 Street
+                                        </Text>
+                                    </View>
+                                    <View className="flex-1">
+                                        <Text
+                                            className="text-xs font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                            CONTACT:
+                                        </Text>
+                                        <Text className="text-xs text-muted dark:text-muted-dark leading-tight">
+                                            client@email.com
+                                        </Text>
+                                    </View>
+                                </View>
+
+                                {/* Items Table */}
+                                <View className="mb-1 text-xs">
+                                    {/* Header with green background */}
+                                    <View className="flex-row bg-green-500 mb-0.5 py-1 px-1">
+                                        <Text className="flex-1 font-semibold text-black text-xs">
+                                            Description
+                                        </Text>
+                                        <Text className="font-semibold text-black text-xs w-14 text-right">
+                                            Amount
+                                        </Text>
+                                    </View>
+
+                                    {/* Sample Items */}
                                     <View
-                                        className={`w-5 h-5 rounded border-2 mr-3 ${
-                                            selectedFormat === 'format-a'
-                                                ? 'bg-primary border-primary'
-                                                : 'border-gray-300'
-                                        }`}
-                                    />
-                                    <View>
+                                        className="flex-row py-0.5 px-1 border-b border-gray-300 dark:border-gray-600">
+                                        <Text className="flex-1 text-muted dark:text-muted-dark text-xs">
+                                            Work Entry 1
+                                        </Text>
+                                        <Text className="text-muted dark:text-muted-dark text-xs w-14 text-right">
+                                            $100.00
+                                        </Text>
+                                    </View>
+                                    <View
+                                        className="flex-row py-0.5 px-1 border-b border-gray-300 dark:border-gray-600">
+                                        <Text className="flex-1 text-muted dark:text-muted-dark text-xs">
+                                            Material Item
+                                        </Text>
+                                        <Text className="text-muted dark:text-muted-dark text-xs w-14 text-right">
+                                            $50.00
+                                        </Text>
+                                    </View>
+                                </View>
+
+                                {/* Totals Section - Right aligned */}
+                                <View className="pt-1 border-t-2 border-gray-400 dark:border-gray-500 text-xs">
+                                    <View className="flex-row justify-between">
                                         <Text className="font-semibold text-foreground dark:text-foreground-dark">
-                                            Classic Format
                                         </Text>
-                                        <Text className="text-xs text-muted dark:text-muted-dark">
-                                            Simple and clean layout
-                                        </Text>
+                                        <View className="gap-1">
+                                            <View className="flex-row gap-3">
+                                                <Text
+                                                    className="font-semibold text-foreground dark:text-foreground-dark">
+                                                    Subtotal:
+                                                </Text>
+                                                <Text className="text-muted dark:text-muted-dark w-12 text-right">
+                                                    $150.00
+                                                </Text>
+                                            </View>
+                                            <View className="flex-row gap-3 justify-between">
+                                                <Text
+                                                    className="font-semibold text-foreground dark:text-foreground-dark">
+                                                    Tax (5%):
+                                                </Text>
+                                                <Text className="text-muted dark:text-muted-dark w-12 text-right">
+                                                    $7.50
+                                                </Text>
+                                            </View>
+                                            <View
+                                                className="flex-row justify-between gap-1 pt-0.5 dark:border-gray-600 text-xs">
+                                                <Text></Text>
+                                                <View className="flex-row gap-2 justify-end">
+                                                    <Text
+                                                        className="font-bold text-foreground dark:text-foreground-dark">
+                                                        TOTAL:
+                                                    </Text>
+                                                    <Text className="font-bold text-primary w-12 text-right">
+                                                        $157.50
+                                                    </Text>
+                                                </View>
+                                            </View>
+                                        </View>
                                     </View>
                                 </View>
                             </View>
-                            {/* Preview */}
+                        </Pressable>
+
+                        {/* Professional Format - Format B */}
+                        <Pressable
+                            onPress={() => setSelectedFormat('format-b')}
+                            className={`flex-1 rounded-lg overflow-hidden border-2 active:opacity-70 ${
+                                selectedFormat === 'format-b'
+                                    ? 'border-primary'
+                                    : 'border-border dark:border-border-dark'
+                            }`}
+                        >
+                            {/* Header with selection */}
                             <View
-                                className="w-32 h-40 bg-muted/10 dark:bg-muted/20 rounded border border-border dark:border-border-dark p-2 ml-4">
-                                {/* Mock Header */}
-                                <View className="mb-2">
-                                    <Text className="text-xs font-bold text-foreground dark:text-foreground-dark">INVOICE
-                                        #001</Text>
-                                    <Text className="text-xs text-muted dark:text-muted-dark">Due: 03/20/2026</Text>
-                                </View>
-                                {/* Mock Table Headers */}
+                                className="bg-card dark:bg-card-dark p-3 border-b border-border dark:border-border-dark flex-row items-center">
                                 <View
-                                    className="mb-1 pb-1 border-b border-border dark:border-border-dark flex-row justify-between">
-                                    <Text
-                                        className="text-xs font-semibold text-foreground dark:text-foreground-dark">Item</Text>
-                                    <Text
-                                        className="text-xs font-semibold text-foreground dark:text-foreground-dark">Amt</Text>
+                                    className={`w-5 h-5 rounded border-2 mr-3 ${
+                                        selectedFormat === 'format-b'
+                                            ? 'bg-primary border-primary'
+                                            : 'border-gray-300'
+                                    }`}
+                                />
+                                <View className="flex-1">
+                                    <Text className="font-semibold text-foreground dark:text-foreground-dark text-sm">
+                                        Professional
+                                    </Text>
+                                    <Text className="text-xs text-muted dark:text-muted-dark">
+                                        Separated Labor & Materials
+                                    </Text>
                                 </View>
-                                {/* Mock Items */}
-                                <View className="flex-1 mb-2">
-                                    <View className="flex-row justify-between mb-1">
-                                        <Text className="text-xs text-muted dark:text-muted-dark">Work Entry</Text>
-                                        <Text className="text-xs text-muted dark:text-muted-dark">$100</Text>
+                            </View>
+
+                            {/* Realistic Invoice Preview - Format B */}
+                            <View className="bg-white dark:bg-gray-900 p-2 aspect-[4/5]">
+                                {/* Header: Company name on left, INVOICE on right */}
+                                <View
+                                    className="mb-2 pb-2 border-b border-gray-300 dark:border-gray-600 flex-row justify-between items-start">
+                                    <Text className="text-xs font-bold text-foreground dark:text-foreground-dark">
+                                        Your Company
+                                    </Text>
+                                    <Text className="text-base font-bold text-foreground dark:text-foreground-dark">
+                                        INVOICE
+                                    </Text>
+                                </View>
+
+                                {/* Invoice #, Date, Due - Right aligned */}
+                                <View className="mb-2 text-xs">
+                                    <Text className="text-muted dark:text-muted-dark text-right">
+                                        Invoice #: INV-001
+                                    </Text>
+                                    <Text className="text-muted dark:text-muted-dark text-right">
+                                        Date: March 12, 2026
+                                    </Text>
+                                    <Text className="text-muted dark:text-muted-dark text-right">
+                                        Due: April 11, 2026
+                                    </Text>
+                                </View>
+
+                                {/* Bill To (left) and Contact (right) */}
+                                <View className="mb-2 pb-2 border-b border-gray-300 dark:border-gray-600 flex-row">
+                                    <View className="flex-1">
+                                        <Text
+                                            className="text-xs font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                            BILL TO:
+                                        </Text>
+                                        <Text className="text-xs text-muted dark:text-muted-dark leading-tight">
+                                            Client Name{'\n'}123 Street
+                                        </Text>
+                                    </View>
+                                    <View className="flex-1">
+                                        <Text
+                                            className="text-xs font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                            CONTACT:
+                                        </Text>
+                                        <Text className="text-xs text-muted dark:text-muted-dark leading-tight">
+                                            client@email.com
+                                        </Text>
                                     </View>
                                 </View>
-                                {/* Mock Total */}
-                                <View className="pt-1 border-t border-border dark:border-border-dark">
+
+                                {/* LABOR Section */}
+                                <Text className="text-xs font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                    LABOR
+                                </Text>
+                                <View className="mb-1 text-xs">
+                                    {/* Header with green background */}
+                                    <View className="flex-row bg-green-500 py-0.5 px-1 text-xs">
+                                        <Text className="flex-1 font-semibold text-black text-xs">
+                                            Description
+                                        </Text>
+                                        <Text className="font-semibold text-black text-xs w-10 text-right">
+                                            Qty
+                                        </Text>
+                                        <Text className="font-semibold text-black text-xs w-32 text-right ml-1">
+                                            Price
+                                        </Text>
+                                        <Text className="font-semibold text-black text-xs w-32 text-right ml-1 px-2">
+                                            Total
+                                        </Text>
+                                    </View>
+
+                                    {/* Sample Work Item */}
+                                    <View
+                                        className="flex-row py-0.5 px-1 border-b border-gray-300 dark:border-gray-600 text-xs">
+                                        <Text className="flex-1 text-muted dark:text-muted-dark">
+                                            Work
+                                        </Text>
+                                        <Text className="text-muted dark:text-muted-dark w-10 text-right">
+                                            1
+                                        </Text>
+                                        <Text className="text-muted dark:text-muted-dark w-32 text-right ml-1">
+                                            $100.00
+                                        </Text>
+                                        <Text className="text-muted dark:text-muted-dark w-32 text-right ml-1">
+                                            $100.00
+                                        </Text>
+                                    </View>
+                                </View>
+
+                                {/* Totals Section - Right aligned */}
+                                <View className="pt-1 border-t-2 border-gray-400 dark:border-gray-500 text-xs">
                                     <View className="flex-row justify-between">
-                                        <Text
-                                            className="text-xs font-bold text-foreground dark:text-foreground-dark">Total:</Text>
-                                        <Text
-                                            className="text-xs font-bold text-foreground dark:text-foreground-dark">$100</Text>
+                                        <Text className="font-semibold text-foreground dark:text-foreground-dark">
+                                        </Text>
+                                        <View className="gap-1">
+                                            <View className="flex-row gap-3">
+                                                <Text
+                                                    className="font-semibold text-foreground dark:text-foreground-dark">
+                                                    Subtotal:
+                                                </Text>
+                                                <Text className="text-muted dark:text-muted-dark w-12 text-right">
+                                                    $100.00
+                                                </Text>
+                                            </View>
+                                        </View>
+                                    </View>
+                                </View>
+
+                                {/* MATERIALS Section */}
+                                <Text className="text-xs font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                    MATERIALS
+                                </Text>
+                                <View className="text-xs">
+                                    {/* Header */}
+                                    <View className="flex-row bg-green-500 py-0.5 px-1 text-xs">
+                                        <Text className="flex-1 font-semibold text-black text-xs">
+                                            Description
+                                        </Text>
+                                        <Text className="font-semibold text-black text-xs w-10 text-right">
+                                            Qty
+                                        </Text>
+                                        <Text className="font-semibold text-black text-xs w-32 text-right ml-1">
+                                            Price
+                                        </Text>
+                                        <Text className="font-semibold text-black text-xs w-32 text-right ml-1 px-2">
+                                            Total
+                                        </Text>
+                                    </View>
+
+                                    {/* Sample Material Item */}
+                                    <View
+                                        className="flex-row py-0.5 px-1 border-b border-gray-300 dark:border-gray-600 text-xs">
+                                        <Text className="flex-1 text-muted dark:text-muted-dark">
+                                            Material
+                                        </Text>
+                                        <Text className="text-muted dark:text-muted-dark w-10 text-right">
+                                            2
+                                        </Text>
+                                        <Text className="text-muted dark:text-muted-dark w-32 text-right ml-1">
+                                            $25.00
+                                        </Text>
+                                        <Text className="text-muted dark:text-muted-dark w-32 text-right ml-1">
+                                            $50.00
+                                        </Text>
+                                    </View>
+                                </View>
+
+                                {/* Totals Section - Right aligned */}
+                                <View className="pt-1 border-t-2 border-gray-400 dark:border-gray-500 text-xs">
+                                    <View className="flex-row justify-between">
+                                        <Text className="font-semibold text-foreground dark:text-foreground-dark">
+                                        </Text>
+                                        <View className="gap-1">
+                                            <View className="flex-row gap-3">
+                                                <Text
+                                                    className="font-semibold text-foreground dark:text-foreground-dark">
+                                                    Subtotal:
+                                                </Text>
+                                                <Text className="text-muted dark:text-muted-dark w-12 text-right">
+                                                    $150.00
+                                                </Text>
+                                            </View>
+                                            <View className="flex-row gap-3 justify-between">
+                                                <Text
+                                                    className="font-semibold text-foreground dark:text-foreground-dark">
+                                                    Tax (5%):
+                                                </Text>
+                                                <Text className="text-muted dark:text-muted-dark w-12 text-right">
+                                                    $7.50
+                                                </Text>
+                                            </View>
+                                            <View
+                                                className="flex-row justify-between gap-1 pt-0.5 dark:border-gray-600 text-xs">
+                                                <Text></Text>
+                                                <View className="flex-row gap-2 justify-end">
+                                                    <Text
+                                                        className="font-bold text-foreground dark:text-foreground-dark">
+                                                        TOTAL:
+                                                    </Text>
+                                                    <Text className="font-bold text-primary w-12 text-right">
+                                                        $157.50
+                                                    </Text>
+                                                </View>
+                                            </View>
+                                        </View>
                                     </View>
                                 </View>
                             </View>

@@ -1,0 +1,36 @@
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
+import {Database} from '@/lib/database.types';
+
+// Client types
+export type Client = Database['public']['Tables']['client']['Row'];
+export type ClientInsert = Database['public']['Tables']['client']['Insert'];
+export type ClientUpdate = Database['public']['Tables']['client']['Update'];
+
+// Job type
+export type JobType = Database['public']['Tables']['job_type']['Row'];
+
+// Client job type
+export type ClientJobType = Database['public']['Tables']['client_job_type']['Row'];
+
+// Work log
+export type WorkLog = Database['public']['Tables']['work_log']['Row'];
+
+// Material items
+export type MaterialItem = Database['public']['Tables']['material_items']['Row'];
+
+// User
+export type User = Database['public']['Tables']['user']['Row'];
+export type UserInsert = Database['public']['Tables']['user']['Insert'];
+export type UserUpdate = Database['public']['Tables']['user']['Update'];
+

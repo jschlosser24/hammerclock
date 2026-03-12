@@ -1,3 +1,15 @@
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import {DarkTheme, DefaultTheme, ThemeProvider} from '@react-navigation/native';
 import {useFonts} from 'expo-font';
@@ -115,7 +127,8 @@ function RootLayoutNav() {
                                                             onPress={() => router.push('/(auth)/sign-in')}
                                                             className="bg-primary py-5 rounded-xl items-center shadow-md active:opacity-90 transition-opacity hover:bg-primary-hover"
                                                         >
-                                                            <Text className="text-foreground dark:text-foreground-dark text-xl font-semibold">
+                                                            <Text
+                                                                className="text-foreground dark:text-foreground-dark text-xl font-semibold">
                                                                 Sign In
                                                             </Text>
                                                         </Pressable>
@@ -142,10 +155,10 @@ function RootLayoutNav() {
                                     </SignedOut>
                                 </>
                             )}
-                    </SupabaseAuthSync>
-                </ClerkProvider>
+                        </SupabaseAuthSync>
+                    </ClerkProvider>
                     <SnackbarRenderer/>
-            </View>
+                </View>
             </SnackbarProvider>
         </ThemeProvider>
     );

@@ -1,8 +1,20 @@
-import { useAuth } from '@clerk/clerk-expo';
-import { useEffect, useMemo, useState } from 'react';
-import { createClient } from '@supabase/supabase-js';
-import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Database } from './database.types';
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
+import {useAuth} from '@clerk/clerk-expo';
+import {useEffect, useMemo, useState} from 'react';
+import type {SupabaseClient} from '@supabase/supabase-js';
+import {createClient} from '@supabase/supabase-js';
+import type {Database} from './database.types';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
@@ -22,7 +34,7 @@ interface UseSupabaseClientReturn {
  * @returns Object with client and isReady flag (isReady is true when JWT token is loaded)
  */
 export function useSupabaseClient(): UseSupabaseClientReturn {
-    const { getToken, userId } = useAuth();
+    const {getToken, userId} = useAuth();
     const [accessToken, setAccessToken] = useState<string | null>(null);
     const [isReady, setIsReady] = useState(false);
 
@@ -39,7 +51,7 @@ export function useSupabaseClient(): UseSupabaseClientReturn {
             }
 
             try {
-                const token = await getToken({ template: 'supabase' });
+                const token = await getToken({template: 'supabase'});
                 if (isMounted) {
                     setAccessToken(token ?? null);
                     setIsReady(true);
@@ -68,7 +80,7 @@ export function useSupabaseClient(): UseSupabaseClientReturn {
                 detectSessionInUrl: false,
             },
             global: {
-                headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+                headers: accessToken ? {Authorization: `Bearer ${accessToken}`} : {},
             },
         });
     }, [accessToken]);
@@ -83,7 +95,7 @@ export async function getAuthenticatedSupabaseClient(
     getToken: (options?: { template?: string }) => Promise<string | null>
 ) {
     try {
-        const token = await getToken({ template: 'supabase' });
+        const token = await getToken({template: 'supabase'});
 
         return createClient<Database>(supabaseUrl, supabaseAnonKey, {
             auth: {
@@ -92,7 +104,7 @@ export async function getAuthenticatedSupabaseClient(
                 detectSessionInUrl: false,
             },
             global: {
-                headers: token ? { Authorization: `Bearer ${token}` } : {},
+                headers: token ? {Authorization: `Bearer ${token}`} : {},
             },
         });
     } catch (error) {

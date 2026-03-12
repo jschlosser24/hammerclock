@@ -1,17 +1,25 @@
-import {ScrollView, Text, View, Pressable, Platform, Modal} from 'react-native';
-import {useEffect, useState, useCallback} from 'react';
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
+import {Modal, Platform, Pressable, ScrollView, Text, View} from 'react-native';
+import {useCallback, useEffect, useState} from 'react';
 import {useRouter} from 'expo-router';
 import {Calendar} from 'react-native-calendars';
 import {useWorkLog} from '@/hooks/useWorkLog';
 import {useClient} from '@/hooks/useClient';
 import {useColorScheme} from '@/components/useColorScheme';
 import {Ionicons} from '@expo/vector-icons';
-import {Database} from '@/lib/database.types';
-import {formatDateDisplay, getTodayDate} from '@/lib/dateUtils';
+import {Client, JobType, WorkLog} from '@/lib/types';
 
-type WorkLog = Database['public']['Tables']['work_log']['Row'];
-type JobType = Database['public']['Tables']['job_type']['Row'];
-type Client = Database['public']['Tables']['client']['Row'];
 
 interface TodoCardProps {
     onEdit?: (logId: string) => void;

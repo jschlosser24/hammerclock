@@ -1,11 +1,18 @@
-import {useState, useCallback, useRef, useEffect} from 'react';
-import {useSupabaseClient} from '@/lib/useSupabaseClient';
-import {Database} from '@/lib/database.types';
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
 
-type WorkLog = Database['public']['Tables']['work_log']['Row'];
-type MaterialItem = Database['public']['Tables']['material_items']['Row'];
-type JobType = Database['public']['Tables']['job_type']['Row'];
-type ClientJobType = Database['public']['Tables']['client_job_type']['Row'];
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {useSupabaseClient} from '@/lib/useSupabaseClient';
+import {ClientJobType, JobType, MaterialItem, WorkLog} from '@/lib/types';
 
 export interface InvoiceWorkLog extends WorkLog {
     job_type?: JobType;

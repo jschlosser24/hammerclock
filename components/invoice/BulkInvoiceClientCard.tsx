@@ -1,12 +1,22 @@
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
 import React, {useState} from 'react';
 import {Pressable, Text, TextInput, View} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
-import {Database} from '@/lib/database.types';
+import {Client, MaterialItem} from '@/lib/types';
 import {InvoiceItem} from '@/hooks/useInvoice';
 import {WorkLogWithJobType} from '@/hooks/useBulkInvoice';
 
-type Client = Database['public']['Tables']['client']['Row'];
-type MaterialItem = Database['public']['Tables']['material_items']['Row'];
 
 interface BulkInvoiceClientCardProps {
     client: Client;

@@ -1,8 +1,20 @@
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
 import {Tabs, useLocalSearchParams, useRouter} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
 import {SignOutButton} from "@/components/SignOutButton";
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {Platform, Pressable, Text, View, ActivityIndicator} from 'react-native';
+import {Platform, Pressable, Text, View} from 'react-native';
 import {useColorScheme} from "@/components/useColorScheme";
 import {getTailwindColor} from "@/lib/colors";
 import {useClient} from "@/hooks/useClient";

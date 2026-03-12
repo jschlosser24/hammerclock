@@ -1,4 +1,16 @@
-import {ScrollView, Text, View, Pressable, Platform} from 'react-native';
+/*
+ * Hammer & Clock – Proprietary Software
+ * Copyright © 2026 Joe Schlosser. All rights reserved.
+ *
+ * This source code is the private, confidential property of Joe Schlosser.
+ * Unauthorized copying, modification, distribution, use, or disclosure
+ * of this file or any part of it, by any medium whatsoever, is strictly
+ * prohibited except with express prior written permission.
+ *
+ * See the LICENSE file in the root directory for full terms.
+ */
+
+import {Platform, Pressable, ScrollView, Text, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useAuth, useUser as useClerkUser} from '@clerk/clerk-expo';
 import {useUser} from '@/hooks/useUser';
@@ -13,10 +25,9 @@ import MonthlyRevenueCard from '@/components/dashboard/MonthlyRevenueCard';
 import EditTodoModal from '@/components/dashboard/EditTodoModal';
 import {useWorkLog} from '@/hooks/useWorkLog';
 import {useJobType} from '@/hooks/useJobType';
-import {Database} from '@/lib/database.types';
+import {WorkLog} from '@/lib/types';
 
 type CardType = 'todo' | 'revenue' | 'monthlyRevenue';
-type WorkLog = Database['public']['Tables']['work_log']['Row'];
 
 interface CardConfig {
     id: string;

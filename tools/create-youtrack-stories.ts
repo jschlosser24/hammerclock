@@ -13,9 +13,6 @@
 /**
  * create-youtrack-stories.ts
  *
- * Creates all backlog stories from docs/YOUTRACK_STORIES.md
- * directly in YouTrack via the REST API.
- *
  * Usage: npx tsx tools/create-youtrack-stories.ts
  */
 

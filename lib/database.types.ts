@@ -122,6 +122,56 @@ export type Database = {
                     },
                 ]
             }
+            invoices: {
+                Row: {
+                    client_id: string
+                    clerk_id: string
+                    created_at: string | null
+                    due_date: string
+                    id: string
+                    invoice_date: string
+                    invoice_number: string
+                    payload: Json | null
+                    pdf_url: string | null
+                    status: string
+                    total: number
+                }
+                Insert: {
+                    client_id: string
+                    clerk_id: string
+                    created_at?: string | null
+                    due_date: string
+                    id?: string
+                    invoice_date: string
+                    invoice_number: string
+                    payload?: Json | null
+                    pdf_url?: string | null
+                    status?: string
+                    total: number
+                }
+                Update: {
+                    client_id?: string
+                    clerk_id?: string
+                    created_at?: string | null
+                    due_date?: string
+                    id?: string
+                    invoice_date?: string
+                    invoice_number?: string
+                    payload?: Json | null
+                    pdf_url?: string | null
+                    status?: string
+                    total?: number
+                }
+                Relationships: [
+                    {
+                        foreignKeyName: "fk_client"
+                        columns: ["client_id"]
+                        isOneToOne: false
+                        referencedRelation: "client"
+                        referencedColumns: ["id"]
+                    },
+                ]
+            }
             material_items: {
                 Row: {
                     client_id: string
@@ -170,7 +220,7 @@ export type Database = {
                 Row: {
                     clerk_id: string
                     created_at: string | null
-                    default_price: number
+                    default_price: string
                     id: string
                     name: string
                     payment_type: string | null
@@ -179,7 +229,7 @@ export type Database = {
                 Insert: {
                     clerk_id: string
                     created_at?: string | null
-                    default_price: number
+                    default_price: string
                     id?: string
                     name: string
                     payment_type?: string | null
@@ -188,7 +238,7 @@ export type Database = {
                 Update: {
                     clerk_id?: string
                     created_at?: string | null
-                    default_price?: number
+                    default_price?: string
                     id?: string
                     name?: string
                     payment_type?: string | null

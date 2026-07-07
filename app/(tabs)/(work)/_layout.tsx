@@ -47,13 +47,6 @@ export default function TrackingLayout() {
                     tabBarIcon: ({color}) => <Ionicons name="list" size={24} color={color}/>,
                 }}
             />
-            <Tabs.Screen
-                name="bulk-invoice"
-                options={{
-                    title: 'Bulk Invoice',
-                    tabBarIcon: ({color}) => <Ionicons name="document-attach" size={24} color={color}/>,
-                }}
-            />
         </Tabs>
     );
 }

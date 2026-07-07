@@ -270,7 +270,7 @@ export default function Dashboard() {
                                 <View
                                     key={card.id}
                                     style={Platform.OS === 'web' ? {
-                                        flexBasis: 'calc(50% - 8px)',
+                                        width: '49%',
                                         minWidth: 0
                                     } : {
                                         width: '100%'

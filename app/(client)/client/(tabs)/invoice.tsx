@@ -26,11 +26,14 @@ import {
     generateInvoiceNumber,
     generateInvoicePDF,
     InvoiceFormat,
+    InvoiceGenerationOptions,
     printInvoice,
 } from '@/lib/invoiceGenerator';
 import {useSnackbar} from '@/lib/SnackbarContext';
 import {useColorScheme} from '@/components/useColorScheme';
 import {formatDateDisplay} from '@/lib/dateUtils';
+import {useSupabaseClient} from '@/lib/useSupabaseClient';
+import {InvoiceInsert} from '@/lib/types';
 
 export default function InvoiceTab() {
     const {id: clientId} = useLocalSearchParams<{ id: string }>();
@@ -43,6 +46,7 @@ export default function InvoiceTab() {
     // Data fetching hooks
     const {client, isReady: clientReady, fetchClientById} = useClient();
     const {user, isReady: userReady, fetchUser} = useUser();
+    const {client: supabase, isReady: supabaseReady} = useSupabaseClient();
     const {workLogs, materialItems, loading, fetchInvoiceData, getInvoiceItems} =
         useInvoice();
     const {selectedWorkLogIds, selectedMaterialIds, toggleWorkLog, toggleMaterial} =
@@ -152,9 +156,7 @@ export default function InvoiceTab() {
 
             // Generate invoice metadata
             const invoiceNumber = generateInvoiceNumber(client.last_name + client.first_name, endDate);
-
-            // Generate PDF
-            const pdfBlob = await generateInvoicePDF({
+            const invoiceOptions: InvoiceGenerationOptions = {
                 client,
                 user,
                 items: selectedItems,
@@ -166,7 +168,10 @@ export default function InvoiceTab() {
                 dueDate: dueDate,
                 format: selectedFormat,
                 materialPartialPayments: Object.keys(materialPartialPayments).length > 0 ? materialPartialPayments : undefined,
-            });
+            };
+
+            // Generate PDF
+            const pdfBlob = await generateInvoicePDF(invoiceOptions);
 
             // Perform action
             if (actionType === 'download') {
@@ -177,6 +182,31 @@ export default function InvoiceTab() {
                 showSnackbar('Invoice downloaded successfully', 'success');
             } else if (actionType === 'print') {
                 await printInvoice(pdfBlob);
+            }
+
+            if (supabaseReady && userId) {
+                const invoiceRecord: InvoiceInsert = {
+                    client_id: client.id,
+                    clerk_id: userId,
+                    invoice_number: invoiceNumber,
+                    invoice_date: endDate,
+                    due_date: dueDate,
+                    total,
+                    status: 'sent',
+                    payload: invoiceOptions as unknown as InvoiceInsert['payload'],
+                };
+
+                try {
+                    const {error: invoiceSaveError} = await supabase
+                        .from('invoices')
+                        .insert([invoiceRecord]);
+
+                    if (invoiceSaveError) {
+                        throw invoiceSaveError;
+                    }
+                } catch (saveError) {
+                    console.error('Failed to save invoice history:', saveError);
+                }
             }
         } catch (error) {
             console.error('Invoice generation error:', error);

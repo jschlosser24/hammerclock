@@ -68,6 +68,13 @@ export default function AppLayout() {
                     }}
                 />
                 <Tabs.Screen
+                    name="invoices"
+                    options={{
+                        title: 'Invoices',
+                        tabBarIcon: ({color}) => <Ionicons name="receipt-outline" size={24} color={color}/>,
+                    }}
+                />
+                <Tabs.Screen
                     name="(work)"
                     options={{
                         title: 'Work',

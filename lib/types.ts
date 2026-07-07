@@ -29,6 +29,11 @@ export type WorkLog = Database['public']['Tables']['work_log']['Row'];
 // Material items
 export type MaterialItem = Database['public']['Tables']['material_items']['Row'];
 
+// Invoices
+export type Invoice = Database['public']['Tables']['invoices']['Row'];
+export type InvoiceInsert = Database['public']['Tables']['invoices']['Insert'];
+export type InvoiceUpdate = Database['public']['Tables']['invoices']['Update'];
+
 // User
 export type User = Database['public']['Tables']['user']['Row'];
 export type UserInsert = Database['public']['Tables']['user']['Insert'];

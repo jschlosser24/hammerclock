@@ -17,7 +17,12 @@ import {Ionicons} from '@expo/vector-icons';
 import {Calendar} from 'react-native-calendars';
 import {useUser} from '@/hooks/useUser';
 import {useAuth} from '@clerk/clerk-expo';
-import {generateInvoiceNumber, generateInvoicePDF, InvoiceFormat,} from '@/lib/invoiceGenerator';
+import {
+    generateInvoiceNumber,
+    generateInvoicePDF,
+    InvoiceFormat,
+    InvoiceGenerationOptions,
+} from '@/lib/invoiceGenerator';
 import {createAndDownloadZip} from '@/lib/zipExport';
 import {useSnackbar} from '@/lib/SnackbarContext';
 import {useColorScheme} from '@/components/useColorScheme';
@@ -25,6 +30,8 @@ import {formatDateDisplay} from '@/lib/dateUtils';
 import {useBulkInvoice} from '@/hooks/useBulkInvoice';
 import {useBulkInvoiceSelection} from '@/hooks/useBulkInvoiceSelection';
 import {BulkInvoiceClientCard} from '@/components/invoice/BulkInvoiceClientCard';
+import {useSupabaseClient} from '@/lib/useSupabaseClient';
+import {InvoiceInsert} from '@/lib/types';
 
 export default function BulkInvoiceTab() {
     const colorScheme = useColorScheme();
@@ -50,6 +57,7 @@ export default function BulkInvoiceTab() {
         isReady: bulkInvoiceReady,
         fetchAllClientsData,
     } = useBulkInvoice();
+    const {client: supabase, isReady: supabaseReady} = useSupabaseClient();
     const {
         selectedClientIds,
         selectedItemsByClient,
@@ -108,6 +116,7 @@ export default function BulkInvoiceTab() {
             setIsGenerating(true);
 
             const pdfFiles: Array<{ name: string; blob: Blob }> = [];
+            const invoiceRecords: InvoiceInsert[] = [];
             let totalErrors = 0;
 
             // Generate PDF for each selected client
@@ -140,8 +149,7 @@ export default function BulkInvoiceTab() {
                         endDate
                     );
 
-                    // Generate PDF
-                    const pdfBlob = await generateInvoicePDF({
+                    const invoiceOptions: InvoiceGenerationOptions = {
                         client,
                         user,
                         items: selectedItems,
@@ -153,12 +161,28 @@ export default function BulkInvoiceTab() {
                         dueDate: dueDate,
                         format: selectedFormat,
                         materialPartialPayments: materialPartialPaymentsByClient[clientId] || {},
-                    });
+                    };
+
+                    // Generate PDF
+                    const pdfBlob = await generateInvoicePDF(invoiceOptions);
 
                     pdfFiles.push({
                         name: `${invoiceNumber}.pdf`,
                         blob: pdfBlob,
                     });
+
+                    if (userId) {
+                        invoiceRecords.push({
+                            client_id: client.id,
+                            clerk_id: userId,
+                            invoice_number: invoiceNumber,
+                            invoice_date: endDate,
+                            due_date: dueDate,
+                            total,
+                            status: 'sent',
+                            payload: invoiceOptions as unknown as InvoiceInsert['payload'],
+                        });
+                    }
                 } catch (error) {
                     console.error(`Error generating invoice for client ${clientId}:`, error);
                     totalErrors++;
@@ -173,6 +197,20 @@ export default function BulkInvoiceTab() {
                     'error'
                 );
                 return;
+            }
+
+            if (supabaseReady && invoiceRecords.length > 0) {
+                try {
+                    const {error: saveInvoicesError} = await supabase
+                        .from('invoices')
+                        .insert(invoiceRecords);
+
+                    if (saveInvoicesError) {
+                        throw saveInvoicesError;
+                    }
+                } catch (saveError) {
+                    console.error('Failed to save bulk invoice history:', saveError);
+                }
             }
 
             // Create and download ZIP file

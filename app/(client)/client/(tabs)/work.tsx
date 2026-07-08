@@ -663,7 +663,7 @@ export default function Work() {
                         <View
                             className={`px-6 py-4 ${isDark ? 'bg-background-dark' : 'bg-background'} border-b ${isDark ? 'border-border-dark' : 'border-border'}`}>
                             <View className="flex-row items-center justify-between mb-4">
-                                <View className="flex-1 flex-row items-center gap-3 min-w-0">
+                                <View className="flex-row items-center gap-3 min-w-0">
                                     <Pressable
                                         onPress={() => {
                                             const [year, month, day] = selectedDate.split('-');
@@ -674,7 +674,7 @@ export default function Work() {
                                     >
                                         <Ionicons name="chevron-back" size={24} color={isDark ? '#10b981' : '#059669'}/>
                                     </Pressable>
-                                    <View className="flex-1">
+                                    <View className="min-w-0">
                                         <Text numberOfLines={1} className="text-lg font-bold text-foreground dark:text-foreground-dark">
                                             {(() => {
                                                 const [year, month, day] = selectedDate.split('-');

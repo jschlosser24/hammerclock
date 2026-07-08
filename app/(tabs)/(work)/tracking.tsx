@@ -49,6 +49,7 @@ export default function Tracking() {
     const [selectedClient, setSelectedClient] = useState<string | null>(null);
     const [selectedJobType, setSelectedJobType] = useState<string | null>(null);
     const [hours, setHours] = useState('');
+    const [price, setPrice] = useState('');
     const [isCompleted, setIsCompleted] = useState(false);
     const [notes, setNotes] = useState('');
     const [saving, setSaving] = useState(false);
@@ -93,6 +94,12 @@ export default function Tracking() {
         return jobType?.payment_type || 'one-time';
     };
 
+    const getEffectiveRate = (log: { job_type_id: string; price: number | null }) => {
+        if (log.price !== null && log.price !== undefined) return log.price;
+        const jobType = jobTypes.find((j) => j.id === log.job_type_id);
+        return parseFloat(jobType?.default_price || '0');
+    };
+
     const getClientName = (clientId: string) => {
         const client = clients.find(c => c.id === clientId);
         return client ? `${client.first_name} ${client.last_name}` : 'Unknown Client';
@@ -116,26 +123,22 @@ export default function Tracking() {
         const completed = selectedDateLogs
             .filter(log => log.is_completed)
             .reduce((total, log) => {
-                const jobType = jobTypes.find((j) => j.id === log.job_type_id);
-                const defaultPrice = parseFloat(jobType?.default_price || '0');
+                const rate = getEffectiveRate(log);
                 const paymentType = getPaymentTypeForJobType(log.job_type_id);
-
                 if (paymentType === 'hourly' && log.hours) {
-                    return total + (defaultPrice * log.hours);
+                    return total + (rate * log.hours);
                 } else {
-                    return total + defaultPrice;
+                    return total + rate;
                 }
             }, 0);
 
         const total = selectedDateLogs.reduce((total, log) => {
-            const jobType = jobTypes.find((j) => j.id === log.job_type_id);
-            const defaultPrice = parseFloat(jobType?.default_price || '0');
+            const rate = getEffectiveRate(log);
             const paymentType = getPaymentTypeForJobType(log.job_type_id);
-
             if (paymentType === 'hourly' && log.hours) {
-                return total + (defaultPrice * log.hours);
+                return total + (rate * log.hours);
             } else {
-                return total + defaultPrice;
+                return total + rate;
             }
         }, 0);
 
@@ -153,6 +156,8 @@ export default function Tracking() {
                 setHours(log.hours?.toString() || '');
                 setIsCompleted(log.is_completed);
                 setNotes(log.notes || '');
+                const defaultPrice = jobTypes.find(j => j.id === log.job_type_id)?.default_price || '';
+                setPrice(log.price?.toString() || defaultPrice);
             }
         } else {
             setEditingLogId(null);
@@ -162,6 +167,7 @@ export default function Tracking() {
             setHours('');
             setIsCompleted(false);
             setNotes('');
+            setPrice('');
         }
         setShowModal(true);
     };
@@ -186,6 +192,7 @@ export default function Tracking() {
                 // Update existing log
                 await updateWorkLog(editingLogId, {
                     hours: paymentType === 'hourly' ? parseFloat(hours) : null,
+                    price: price ? parseFloat(price) : null,
                     is_completed: isCompleted,
                     notes: notes || null,
                     updated_at: new Date().toISOString(),
@@ -197,6 +204,7 @@ export default function Tracking() {
                     job_type_id: selectedJobType,
                     work_date: selectedDate,
                     hours: paymentType === 'hourly' ? parseFloat(hours) : null,
+                    price: price ? parseFloat(price) : null,
                     is_completed: isCompleted,
                     notes: notes || null,
                 });
@@ -293,35 +301,33 @@ export default function Tracking() {
                             </Text>
                             <Text className="text-lg font-bold">
                                 <Text style={{color: '#10b981'}}>
-                                    ${monthLogs
-                                    .filter(log => log.is_completed)
-                                    .reduce((total, log) => {
-                                        const jobType = jobTypes.find((j) => j.id === log.job_type_id);
-                                        const defaultPrice = parseFloat(jobType?.default_price || '0');
-                                        const paymentType = getPaymentTypeForJobType(log.job_type_id);
-                                        if (paymentType === 'hourly' && log.hours) {
-                                            return total + (defaultPrice * log.hours);
-                                        } else {
-                                            return total + defaultPrice;
-                                        }
-                                    }, 0).toFixed(2)}
-                                </Text>
-                                <Text style={{color: isDark ? '#94a3b8' : '#64748b'}}>
-                                    /
-                                </Text>
-                                <Text style={{color: isDark ? '#3b82f6' : '#2563eb'}}>
-                                    ${monthLogs
-                                    .reduce((total, log) => {
-                                        const jobType = jobTypes.find((j) => j.id === log.job_type_id);
-                                        const defaultPrice = parseFloat(jobType?.default_price || '0');
-                                        const paymentType = getPaymentTypeForJobType(log.job_type_id);
-                                        if (paymentType === 'hourly' && log.hours) {
-                                            return total + (defaultPrice * log.hours);
-                                        } else {
-                                            return total + defaultPrice;
-                                        }
-                                    }, 0).toFixed(2)}
-                                </Text>
+                                        ${monthLogs
+                                        .filter(log => log.is_completed)
+                                        .reduce((total, log) => {
+                                            const rate = getEffectiveRate(log);
+                                            const paymentType = getPaymentTypeForJobType(log.job_type_id);
+                                            if (paymentType === 'hourly' && log.hours) {
+                                                return total + (rate * log.hours);
+                                            } else {
+                                                return total + rate;
+                                            }
+                                        }, 0).toFixed(2)}
+                                    </Text>
+                                    <Text style={{color: isDark ? '#94a3b8' : '#64748b'}}>
+                                        /
+                                    </Text>
+                                    <Text style={{color: isDark ? '#3b82f6' : '#2563eb'}}>
+                                        ${monthLogs
+                                        .reduce((total, log) => {
+                                            const rate = getEffectiveRate(log);
+                                            const paymentType = getPaymentTypeForJobType(log.job_type_id);
+                                            if (paymentType === 'hourly' && log.hours) {
+                                                return total + (rate * log.hours);
+                                            } else {
+                                                return total + rate;
+                                            }
+                                        }, 0).toFixed(2)}
+                                    </Text>
                             </Text>
                         </View>
                     </View>
@@ -522,12 +528,18 @@ export default function Tracking() {
                                                                             className="text-sm">
                                                                             {isHourly && log.hours ? `${log.hours.toFixed(2)} hours` : 'One-time payment'}
                                                                         </Text>
-                                                                        <Text
-                                                                            style={{color: isDark ? '#94a3b8' : '#64748b'}}
-                                                                            className="text-sm font-semibold">
-                                                                            Price:
-                                                                            ${isHourly && log.hours ? (parseFloat(jobType?.default_price || '0') * log.hours).toFixed(2) : jobType?.default_price || '0'}
-                                                                        </Text>
+                                                                        <View className="flex-row items-center gap-1">
+                                                                            {log.price !== null && log.price !== undefined && (
+                                                                                <Text style={{color: '#f59e0b'}} className="text-xs">✎</Text>
+                                                                            )}
+                                                                            <Text
+                                                                                style={{color: isDark ? '#94a3b8' : '#64748b'}}
+                                                                                className="text-sm font-semibold">
+                                                                                Price: ${isHourly && log.hours
+                                                                                    ? (getEffectiveRate(log) * log.hours).toFixed(2)
+                                                                                    : getEffectiveRate(log).toFixed(2)}
+                                                                            </Text>
+                                                                        </View>
                                                                     </View>
 
                                                                     <View
@@ -651,7 +663,12 @@ export default function Tracking() {
                                         {jobTypes.map((jobType) => (
                                             <Pressable
                                                 key={jobType.id}
-                                                onPress={() => setSelectedJobType(jobType.id)}
+                                                onPress={() => {
+                                                    setSelectedJobType(jobType.id);
+                                                    if (!isEditing) {
+                                                        setPrice(jobType.default_price);
+                                                    }
+                                                }}
                                                 className={`p-3 border-b ${
                                                     selectedJobType === jobType.id
                                                         ? isDark ? 'bg-primary/20' : 'bg-primary/10'
@@ -700,14 +717,17 @@ export default function Tracking() {
                                               className="text-sm font-semibold mb-2">
                                             Price
                                         </Text>
-                                        <View
-                                            className={`px-3 py-2 rounded-lg border ${isDark ? 'bg-input-dark border-border-dark' : 'bg-input border-border'}`}>
-                                            <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="text-sm">
-                                                ${jobTypes.find(j => j.id === selectedJobType)?.default_price || '0'}
-                                            </Text>
-                                        </View>
+                                        <TextInput
+                                            placeholder={jobTypes.find(j => j.id === selectedJobType)?.default_price || '0.00'}
+                                            placeholderTextColor={isDark ? '#64748b' : '#9ca3af'}
+                                            keyboardType="decimal-pad"
+                                            className={`px-3 py-2 rounded-lg border ${isDark ? 'bg-input-dark text-foreground-dark border-border-dark' : 'bg-input text-foreground border-border'}`}
+                                            value={price}
+                                            onChangeText={setPrice}
+                                            editable={!saving}
+                                        />
                                         <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-xs mt-1">
-                                            Default price from job type
+                                            Default: ${jobTypes.find(j => j.id === selectedJobType)?.default_price || '0'} — leave blank or edit to override
                                         </Text>
                                     </View>
                                 )}

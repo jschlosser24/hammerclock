@@ -348,6 +348,7 @@ export type Database = {
                     is_completed: boolean | null
                     job_type_id: string
                     notes: string | null
+                    price: number | null
                     recurring_job_id: string | null
                     updated_at: string | null
                     work_date: string
@@ -360,6 +361,7 @@ export type Database = {
                     is_completed?: boolean | null
                     job_type_id: string
                     notes?: string | null
+                    price?: number | null
                     recurring_job_id?: string | null
                     updated_at?: string | null
                     work_date: string
@@ -372,6 +374,7 @@ export type Database = {
                     is_completed?: boolean | null
                     job_type_id?: string
                     notes?: string | null
+                    price?: number | null
                     recurring_job_id?: string | null
                     updated_at?: string | null
                     work_date?: string

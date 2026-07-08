@@ -17,6 +17,7 @@ export interface WorkLog {
     id: string;
     client_id: string;
     job_type_id: string;
+    recurring_job_id: string | null;
     work_date: string;
     hours: number | null;
     is_completed: boolean;
@@ -28,6 +29,7 @@ export interface WorkLog {
 export interface WorkLogInsert {
     client_id: string;
     job_type_id: string;
+    recurring_job_id?: string | null;
     work_date: string;
     hours?: number | null;
     is_completed?: boolean;
@@ -35,6 +37,8 @@ export interface WorkLogInsert {
 }
 
 interface WorkLogUpdate {
+    job_type_id?: string;
+    recurring_job_id?: string | null;
     hours?: number | null;
     is_completed?: boolean;
     notes?: string | null;
@@ -179,4 +183,3 @@ export function useWorkLog(): UseWorkLogReturn {
         getWorkLogsByDate,
     };
 }
-

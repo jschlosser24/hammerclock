@@ -246,6 +246,63 @@ export type Database = {
                 }
                 Relationships: []
             }
+            recurring_jobs: {
+                Row: {
+                    client_id: string
+                    clerk_id: string
+                    created_at: string | null
+                    end_date: string | null
+                    id: string
+                    is_active: boolean
+                    job_type_id: string
+                    notes: string | null
+                    recurrence_pattern: string
+                    start_date: string
+                    updated_at: string | null
+                }
+                Insert: {
+                    client_id: string
+                    clerk_id: string
+                    created_at?: string | null
+                    end_date?: string | null
+                    id?: string
+                    is_active?: boolean
+                    job_type_id: string
+                    notes?: string | null
+                    recurrence_pattern: string
+                    start_date: string
+                    updated_at?: string | null
+                }
+                Update: {
+                    client_id?: string
+                    clerk_id?: string
+                    created_at?: string | null
+                    end_date?: string | null
+                    id?: string
+                    is_active?: boolean
+                    job_type_id?: string
+                    notes?: string | null
+                    recurrence_pattern?: string
+                    start_date?: string
+                    updated_at?: string | null
+                }
+                Relationships: [
+                    {
+                        foreignKeyName: "fk_client"
+                        columns: ["client_id"]
+                        isOneToOne: false
+                        referencedRelation: "client"
+                        referencedColumns: ["id"]
+                    },
+                    {
+                        foreignKeyName: "fk_job_type"
+                        columns: ["job_type_id"]
+                        isOneToOne: false
+                        referencedRelation: "job_type"
+                        referencedColumns: ["id"]
+                    },
+                ]
+            }
             user: {
                 Row: {
                     clerk_id: string
@@ -291,6 +348,7 @@ export type Database = {
                     is_completed: boolean | null
                     job_type_id: string
                     notes: string | null
+                    recurring_job_id: string | null
                     updated_at: string | null
                     work_date: string
                 }
@@ -302,6 +360,7 @@ export type Database = {
                     is_completed?: boolean | null
                     job_type_id: string
                     notes?: string | null
+                    recurring_job_id?: string | null
                     updated_at?: string | null
                     work_date: string
                 }
@@ -313,6 +372,7 @@ export type Database = {
                     is_completed?: boolean | null
                     job_type_id?: string
                     notes?: string | null
+                    recurring_job_id?: string | null
                     updated_at?: string | null
                     work_date?: string
                 }
@@ -329,6 +389,13 @@ export type Database = {
                         columns: ["job_type_id"]
                         isOneToOne: false
                         referencedRelation: "job_type"
+                        referencedColumns: ["id"]
+                    },
+                    {
+                        foreignKeyName: "work_log_recurring_job_id_fkey"
+                        columns: ["recurring_job_id"]
+                        isOneToOne: false
+                        referencedRelation: "recurring_jobs"
                         referencedColumns: ["id"]
                     },
                 ]

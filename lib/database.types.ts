@@ -256,6 +256,7 @@ export type Database = {
                     is_active: boolean
                     job_type_id: string
                     notes: string | null
+                    price: number | null
                     recurrence_pattern: string
                     start_date: string
                     updated_at: string | null
@@ -269,6 +270,7 @@ export type Database = {
                     is_active?: boolean
                     job_type_id: string
                     notes?: string | null
+                    price?: number | null
                     recurrence_pattern: string
                     start_date: string
                     updated_at?: string | null
@@ -282,6 +284,7 @@ export type Database = {
                     is_active?: boolean
                     job_type_id?: string
                     notes?: string | null
+                    price?: number | null
                     recurrence_pattern?: string
                     start_date?: string
                     updated_at?: string | null

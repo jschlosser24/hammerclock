@@ -20,6 +20,7 @@ export interface RecurringJob {
     client_id: string;
     clerk_id: string;
     job_type_id: string;
+    price: number | null;
     recurrence_pattern: RecurrencePattern;
     start_date: string;
     end_date: string | null;
@@ -33,6 +34,7 @@ export interface RecurringJobInsert {
     client_id: string;
     clerk_id: string;
     job_type_id: string;
+    price?: number | null;
     recurrence_pattern: RecurrencePattern;
     start_date: string;
     end_date?: string | null;
@@ -217,6 +219,7 @@ export function useRecurringJob(): UseRecurringJobReturn {
                 .map((date) => ({
                     client_id: job.client_id,
                     job_type_id: job.job_type_id,
+                    price: job.price ?? null,
                     recurring_job_id: job.id,
                     work_date: date,
                     is_completed: false,

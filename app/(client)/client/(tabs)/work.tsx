@@ -19,7 +19,7 @@ import {useClient} from '@/hooks/useClient';
 import {useJobType} from '@/hooks/useJobType';
 import {useClientJobType} from '@/hooks/useClientJobType';
 import {useWorkLog} from '@/hooks/useWorkLog';
-import {useRecurringJob, RecurrencePattern, RecurringJob} from '@/hooks/useRecurringJob';
+import {RecurrencePattern, RecurringJob, useRecurringJob} from '@/hooks/useRecurringJob';
 import {useSnackbar} from '@/lib/SnackbarContext';
 import {Footer} from '@/components/Footer';
 import {Ionicons} from '@expo/vector-icons';
@@ -78,6 +78,7 @@ export default function Work() {
     const [recurringPattern, setRecurringPattern] = useState<RecurrencePattern>('weekly');
     const [recurringStartDate, setRecurringStartDate] = useState(new Date().toISOString().split('T')[0]);
     const [recurringEndDate, setRecurringEndDate] = useState('');
+    const [recurringPrice, setRecurringPrice] = useState('');
     const [recurringNotes, setRecurringNotes] = useState('');
     const [recurringIsActive, setRecurringIsActive] = useState(true);
     const [savingRecurring, setSavingRecurring] = useState(false);
@@ -94,7 +95,8 @@ export default function Work() {
     useEffect(() => {
         if (!id || !logsReady || instancesGeneratedRef.current) return;
         instancesGeneratedRef.current = true;
-        generateInstances(id).then(() => fetchWorkLogs(id)).catch(() => {/* silently ignore instance gen errors */});
+        generateInstances(id).then(() => fetchWorkLogs(id)).catch(() => {/* silently ignore instance gen errors */
+        });
     }, [id, logsReady]);
 
     // Update marked dates whenever work logs change
@@ -130,6 +132,12 @@ export default function Work() {
     const getEffectiveRate = (log: { job_type_id: string; price: number | null }) => {
         if (log.price !== null && log.price !== undefined) return log.price;
         const jobType = jobTypes.find((j) => j.id === log.job_type_id);
+        return parseFloat(jobType?.default_price || '0');
+    };
+
+    const getRecurringEffectiveRate = (job: RecurringJob) => {
+        if (job.price !== null && job.price !== undefined) return job.price;
+        const jobType = jobTypes.find((j) => j.id === job.job_type_id);
         return parseFloat(jobType?.default_price || '0');
     };
 
@@ -323,6 +331,7 @@ export default function Work() {
         setRecurringPattern('weekly');
         setRecurringStartDate(new Date().toISOString().split('T')[0]);
         setRecurringEndDate('');
+        setRecurringPrice('');
         setRecurringNotes('');
         setRecurringIsActive(true);
     };
@@ -335,6 +344,8 @@ export default function Work() {
             setRecurringPattern(recurringJob.recurrence_pattern);
             setRecurringStartDate(recurringJob.start_date);
             setRecurringEndDate(recurringJob.end_date || '');
+            const defaultPrice = jobTypes.find((j) => j.id === recurringJob.job_type_id)?.default_price || '';
+            setRecurringPrice(recurringJob.price?.toString() || defaultPrice);
             setRecurringNotes(recurringJob.notes || '');
             setRecurringIsActive(recurringJob.is_active);
         } else {
@@ -363,6 +374,7 @@ export default function Work() {
             if (isEditingRecurring && editingRecurringId) {
                 await updateRecurringJob(editingRecurringId, {
                     job_type_id: recurringJobType,
+                    price: recurringPrice ? parseFloat(recurringPrice) : null,
                     recurrence_pattern: recurringPattern,
                     start_date: recurringStartDate,
                     end_date: recurringEndDate || null,
@@ -378,6 +390,7 @@ export default function Work() {
                     client_id: id,
                     clerk_id: userId,
                     job_type_id: recurringJobType,
+                    price: recurringPrice ? parseFloat(recurringPrice) : null,
                     recurrence_pattern: recurringPattern,
                     start_date: recurringStartDate,
                     end_date: recurringEndDate || null,
@@ -486,151 +499,162 @@ export default function Work() {
 
                 {/* Content */}
                 <View className={`flex-1 ${Platform.OS === 'web' ? 'flex-row' : 'flex-col'}`}>
-                    {/* Calendar - Stationary */}
-                    <View className={Platform.OS === 'web' ? 'w-1/3 px-4 py-6 overflow-y-auto' : 'w-full px-4 py-6'}>
-                        <Calendar
-                            current={selectedDate}
-                            minDate="2024-01-01"
-                            maxDate="2026-12-31"
-                            onDayPress={handleDateSelect}
-                            markedDates={markedDates}
-                            theme={isDark ? {
-                                backgroundColor: '#1e293b',
-                                calendarBackground: '#1e293b',
-                                textSectionTitleColor: '#f1f5f9',
-                                textSectionTitleDisabledColor: '#64748b',
-                                selectedDayBackgroundColor: '#059669',
-                                selectedDayTextColor: '#ffffff',
-                                todayTextColor: '#10b981',
-                                dayTextColor: '#f1f5f9',
-                                textDisabledColor: '#64748b',
-                                dotColor: '#10b981',
-                                selectedDotColor: '#ffffff',
-                                arrowColor: '#10b981',
-                                disabledArrowColor: '#64748b',
-                                monthTextColor: '#f1f5f9',
-                                indicatorColor: '#10b981',
-                                textDayFontFamily: 'System',
-                                textMonthFontFamily: 'System',
-                                textDayHeaderFontFamily: 'System',
-                                textDayFontSize: 16,
-                                textMonthFontSize: 16,
-                                textDayHeaderFontSize: 13,
-                            } : {
-                                backgroundColor: '#ffffff',
-                                calendarBackground: '#ffffff',
-                                textSectionTitleColor: '#0f172a',
-                                textSectionTitleDisabledColor: '#d1d5db',
-                                selectedDayBackgroundColor: '#059669',
-                                selectedDayTextColor: '#ffffff',
-                                todayTextColor: '#10b981',
-                                dayTextColor: '#0f172a',
-                                textDisabledColor: '#d1d5db',
-                                dotColor: '#10b981',
-                                selectedDotColor: '#ffffff',
-                                arrowColor: '#059669',
-                                disabledArrowColor: '#d1d5db',
-                                monthTextColor: '#0f172a',
-                                indicatorColor: '#059669',
-                                textDayFontFamily: 'System',
-                                textMonthFontFamily: 'System',
-                                textDayHeaderFontFamily: 'System',
-                                textDayFontSize: 16,
-                                textMonthFontSize: 16,
-                                textDayHeaderFontSize: 13,
-                            }}
-                        />
-                    </View>
-
-                    {/* Recurring Jobs Section - below calendar in left column */}
-                    <View className={`px-4 pb-4 ${Platform.OS === 'web' ? 'w-1/3' : 'w-full'}`}>
-                        <Pressable
-                            onPress={() => setShowRecurringSection(!showRecurringSection)}
-                            className={`flex-row items-center justify-between p-3 rounded-lg border ${isDark ? 'border-border-dark bg-card-dark' : 'border-border bg-card'}`}
-                        >
-                            <View className="flex-row items-center gap-2">
-                                <Text style={{color: '#a855f7'}} className="text-base">🔄</Text>
-                                <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="font-semibold text-sm">
-                                    Recurring Jobs ({recurringJobs.filter(j => j.is_active).length} active)
-                                </Text>
-                            </View>
-                            <Ionicons
-                                name={showRecurringSection ? 'chevron-up' : 'chevron-down'}
-                                size={18}
-                                color={isDark ? '#94a3b8' : '#64748b'}
+                    <View className={Platform.OS === 'web' ? 'w-1/3 px-4 py-6' : 'w-full px-4 py-6'}>
+                        <ScrollView className={Platform.OS === 'web' ? 'flex-1' : undefined}>
+                            {/* Calendar - Stationary */}
+                            <Calendar
+                                current={selectedDate}
+                                minDate="2024-01-01"
+                                maxDate="2026-12-31"
+                                onDayPress={handleDateSelect}
+                                markedDates={markedDates}
+                                theme={isDark ? {
+                                    backgroundColor: '#1e293b',
+                                    calendarBackground: '#1e293b',
+                                    textSectionTitleColor: '#f1f5f9',
+                                    textSectionTitleDisabledColor: '#64748b',
+                                    selectedDayBackgroundColor: '#059669',
+                                    selectedDayTextColor: '#ffffff',
+                                    todayTextColor: '#10b981',
+                                    dayTextColor: '#f1f5f9',
+                                    textDisabledColor: '#64748b',
+                                    dotColor: '#10b981',
+                                    selectedDotColor: '#ffffff',
+                                    arrowColor: '#10b981',
+                                    disabledArrowColor: '#64748b',
+                                    monthTextColor: '#f1f5f9',
+                                    indicatorColor: '#10b981',
+                                    textDayFontFamily: 'System',
+                                    textMonthFontFamily: 'System',
+                                    textDayHeaderFontFamily: 'System',
+                                    textDayFontSize: 16,
+                                    textMonthFontSize: 16,
+                                    textDayHeaderFontSize: 13,
+                                } : {
+                                    backgroundColor: '#ffffff',
+                                    calendarBackground: '#ffffff',
+                                    textSectionTitleColor: '#0f172a',
+                                    textSectionTitleDisabledColor: '#d1d5db',
+                                    selectedDayBackgroundColor: '#059669',
+                                    selectedDayTextColor: '#ffffff',
+                                    todayTextColor: '#10b981',
+                                    dayTextColor: '#0f172a',
+                                    textDisabledColor: '#d1d5db',
+                                    dotColor: '#10b981',
+                                    selectedDotColor: '#ffffff',
+                                    arrowColor: '#059669',
+                                    disabledArrowColor: '#d1d5db',
+                                    monthTextColor: '#0f172a',
+                                    indicatorColor: '#059669',
+                                    textDayFontFamily: 'System',
+                                    textMonthFontFamily: 'System',
+                                    textDayHeaderFontFamily: 'System',
+                                    textDayFontSize: 16,
+                                    textMonthFontSize: 16,
+                                    textDayHeaderFontSize: 13,
+                                }}
                             />
-                        </Pressable>
 
-                        {showRecurringSection && (
-                            <View className={`mt-2 rounded-lg border ${isDark ? 'border-border-dark' : 'border-border'}`}>
-                                {recurringJobs.length === 0 ? (
-                                    <View className="p-4 items-center">
-                                        <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-sm text-center">
-                                            No recurring jobs yet
+                            {/* Recurring Jobs Section */}
+                            <View className="pt-4">
+                                <Pressable
+                                    onPress={() => setShowRecurringSection(!showRecurringSection)}
+                                    className={`flex-row items-center justify-between p-3 rounded-lg border ${isDark ? 'border-border-dark bg-card-dark' : 'border-border bg-card'}`}
+                                >
+                                    <View className="flex-row items-center gap-2">
+                                        <Ionicons name="repeat-outline" size={18} color="#a855f7"/>
+                                        <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="font-semibold text-sm">
+                                            Recurring Jobs ({recurringJobs.filter(j => j.is_active).length} active)
                                         </Text>
                                     </View>
-                                ) : (
-                                    recurringJobs.map((rj) => {
-                                        const jobTypeName = jobTypes.find(j => j.id === rj.job_type_id)?.name || 'Unknown';
-                                        const patternLabel = RECURRENCE_PATTERNS.find(p => p.value === rj.recurrence_pattern)?.label || rj.recurrence_pattern;
-                                        return (
-                                            <View key={rj.id} className={`p-3 border-b ${isDark ? 'border-border-dark bg-card-dark' : 'border-border bg-card'}`}>
-                                                <View className="flex-row items-start justify-between">
-                                                    <View className="flex-1 mr-2">
-                                                        <View className="flex-row items-center gap-2 mb-1">
-                                                            <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="font-semibold text-sm">
-                                                                {jobTypeName}
-                                                            </Text>
-                                                            {!rj.is_active && (
-                                                                <View className="px-1.5 py-0.5 bg-gray-500/20 rounded">
+                                    <Ionicons
+                                        name={showRecurringSection ? 'chevron-up' : 'chevron-down'}
+                                        size={18}
+                                        color={isDark ? '#94a3b8' : '#64748b'}
+                                    />
+                                </Pressable>
+
+                                {showRecurringSection && (
+                                    <View className={`mt-2 rounded-lg border ${isDark ? 'border-border-dark' : 'border-border'}`}>
+                                        {recurringJobs.length === 0 ? (
+                                            <View className="p-4 items-center">
+                                                <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-sm text-center">
+                                                    No recurring jobs yet
+                                                </Text>
+                                            </View>
+                                        ) : (
+                                            recurringJobs.map((rj) => {
+                                                const jobTypeName = jobTypes.find(j => j.id === rj.job_type_id)?.name || 'Unknown';
+                                                const patternLabel = RECURRENCE_PATTERNS.find(p => p.value === rj.recurrence_pattern)?.label || rj.recurrence_pattern;
+                                                const recurringRate = getRecurringEffectiveRate(rj);
+                                                return (
+                                                    <View key={rj.id} className={`p-3 border-b ${isDark ? 'border-border-dark bg-card-dark' : 'border-border bg-card'}`}>
+                                                        <View className="flex-row items-start justify-between">
+                                                            <View className="flex-1 mr-2">
+                                                                <View className="flex-row items-center gap-2 mb-1">
+                                                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="font-semibold text-sm">
+                                                                        {jobTypeName}
+                                                                    </Text>
+                                                                    {!rj.is_active && (
+                                                                        <View className="px-1.5 py-0.5 bg-gray-500/20 rounded">
+                                                                            <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-xs">
+                                                                                Inactive
+                                                                            </Text>
+                                                                        </View>
+                                                                    )}
+                                                                </View>
+                                                                <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-xs">
+                                                                    {patternLabel} · From {rj.start_date}{rj.end_date ? ` to ${rj.end_date}` : ''}
+                                                                </Text>
+                                                                <View className="flex-row items-center gap-1 mt-0.5">
+                                                                    {rj.price !== null && rj.price !== undefined && (
+                                                                        <Ionicons name="create-outline" size={12} color="#f59e0b"/>
+                                                                    )}
                                                                     <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-xs">
-                                                                        Inactive
+                                                                        Price: ${recurringRate.toFixed(2)}
                                                                     </Text>
                                                                 </View>
-                                                            )}
+                                                                {rj.notes ? (
+                                                                    <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-xs mt-0.5">
+                                                                        {rj.notes}
+                                                                    </Text>
+                                                                ) : null}
+                                                            </View>
+                                                            <View className="flex-row gap-1">
+                                                                <Pressable
+                                                                    onPress={() => handleOpenRecurringModal(rj)}
+                                                                    className="px-2 py-1 rounded bg-blue-500/20 active:opacity-80"
+                                                                    disabled={savingRecurring}
+                                                                >
+                                                                    <Text className="text-blue-500 font-semibold text-xs">Edit</Text>
+                                                                </Pressable>
+                                                                <Pressable
+                                                                    onPress={() => handleDeleteRecurringJob(rj)}
+                                                                    className="px-2 py-1 rounded bg-red-500/20 active:opacity-80"
+                                                                    disabled={savingRecurring}
+                                                                >
+                                                                    <Text className="text-red-500 font-semibold text-xs">Delete</Text>
+                                                                </Pressable>
+                                                            </View>
                                                         </View>
-                                                        <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-xs">
-                                                            {patternLabel} · From {rj.start_date}{rj.end_date ? ` to ${rj.end_date}` : ''}
-                                                        </Text>
-                                                        {rj.notes ? (
-                                                            <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-xs mt-0.5">
-                                                                {rj.notes}
-                                                            </Text>
-                                                        ) : null}
                                                     </View>
-                                                    <View className="flex-row gap-1">
-                                                        <Pressable
-                                                            onPress={() => handleOpenRecurringModal(rj)}
-                                                            className="px-2 py-1 rounded bg-blue-500/20 active:opacity-80"
-                                                            disabled={savingRecurring}
-                                                        >
-                                                            <Text className="text-blue-500 font-semibold text-xs">Edit</Text>
-                                                        </Pressable>
-                                                        <Pressable
-                                                            onPress={() => handleDeleteRecurringJob(rj)}
-                                                            className="px-2 py-1 rounded bg-red-500/20 active:opacity-80"
-                                                            disabled={savingRecurring}
-                                                        >
-                                                            <Text className="text-red-500 font-semibold text-xs">Delete</Text>
-                                                        </Pressable>
-                                                    </View>
-                                                </View>
-                                            </View>
-                                        );
-                                    })
+                                                );
+                                            })
+                                        )}
+                                        <Pressable
+                                            onPress={() => handleOpenRecurringModal()}
+                                            className="flex-row items-center justify-center gap-2 p-3 active:opacity-80"
+                                            disabled={savingRecurring}
+                                        >
+                                            <Ionicons name="add-circle-outline" size={18} color="#a855f7"/>
+                                            <Text style={{color: '#a855f7'}} className="font-semibold text-sm">
+                                                Add Recurring Job
+                                            </Text>
+                                        </Pressable>
+                                    </View>
                                 )}
-                                <Pressable
-                                    onPress={() => handleOpenRecurringModal()}
-                                    className="flex-row items-center justify-center gap-2 p-3 active:opacity-80"
-                                    disabled={savingRecurring}
-                                >
-                                    <Ionicons name="add-circle-outline" size={18} color="#a855f7"/>
-                                    <Text style={{color: '#a855f7'}} className="font-semibold text-sm">
-                                        Add Recurring Job
-                                    </Text>
-                                </Pressable>
                             </View>
-                        )}
+                        </ScrollView>
                     </View>
 
                     {/* Selected Date Work Logs - Scrollable */}
@@ -639,7 +663,7 @@ export default function Work() {
                         <View
                             className={`px-6 py-4 ${isDark ? 'bg-background-dark' : 'bg-background'} border-b ${isDark ? 'border-border-dark' : 'border-border'}`}>
                             <View className="flex-row items-center justify-between mb-4">
-                                <View className="flex-1 flex-row items-center gap-3">
+                                <View className="flex-1 flex-row items-center gap-3 min-w-0">
                                     <Pressable
                                         onPress={() => {
                                             const [year, month, day] = selectedDate.split('-');
@@ -650,8 +674,8 @@ export default function Work() {
                                     >
                                         <Ionicons name="chevron-back" size={24} color={isDark ? '#10b981' : '#059669'}/>
                                     </Pressable>
-                                    <View>
-                                        <Text className="text-lg font-bold text-foreground dark:text-foreground-dark">
+                                    <View className="flex-1">
+                                        <Text numberOfLines={1} className="text-lg font-bold text-foreground dark:text-foreground-dark">
                                             {(() => {
                                                 const [year, month, day] = selectedDate.split('-');
                                                 return new Date(parseInt(year), parseInt(month) - 1, parseInt(day)).toLocaleDateString('en-US', {
@@ -662,7 +686,7 @@ export default function Work() {
                                                 });
                                             })()}
                                         </Text>
-                                        <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-sm mt-1">
+                                        <Text numberOfLines={1} style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-sm mt-1">
                                             Day Total:{' '}
                                             <Text style={{color: '#10b981'}} className="font-bold">
                                                 ${calculateDayTotal().completed.toFixed(2)}
@@ -734,9 +758,12 @@ export default function Work() {
                                                         )}
                                                         {log.recurring_job_id && (
                                                             <View className="px-2 py-0.5 bg-purple-500/20 rounded">
-                                                                <Text className="text-xs font-semibold" style={{color: '#a855f7'}}>
-                                                                    🔄 Recurring
-                                                                </Text>
+                                                                <View className="flex-row items-center gap-1">
+                                                                    <Ionicons name="repeat-outline" size={12} color="#a855f7"/>
+                                                                    <Text className="text-xs font-semibold" style={{color: '#a855f7'}}>
+                                                                        Recurring
+                                                                    </Text>
+                                                                </View>
                                                             </View>
                                                         )}
                                                     </View>
@@ -754,13 +781,13 @@ export default function Work() {
                                                     </Text>
                                                     <View className="flex-row items-center gap-1">
                                                         {log.price !== null && log.price !== undefined && (
-                                                            <Text style={{color: '#f59e0b'}} className="text-xs">✎</Text>
+                                                            <Ionicons name="create-outline" size={12} color="#f59e0b"/>
                                                         )}
                                                         <Text style={{color: isDark ? '#94a3b8' : '#64748b'}}
                                                               className="text-sm font-semibold">
                                                             Price: ${isHourly && log.hours
-                                                                ? (getEffectiveRate(log) * log.hours).toFixed(2)
-                                                                : getEffectiveRate(log).toFixed(2)}
+                                                            ? (getEffectiveRate(log) * log.hours).toFixed(2)
+                                                            : getEffectiveRate(log).toFixed(2)}
                                                         </Text>
                                                     </View>
                                                 </View>
@@ -853,31 +880,31 @@ export default function Work() {
                                         {jobTypes.map((jobType) => (
                                             <Pressable
                                                 key={jobType.id}
-                                               onPress={() => {
-                                                   setSelectedJobType(jobType.id);
-                                                   // Pre-populate price with default when picking a new job type
-                                                   if (!isEditing) {
-                                                       setPrice(jobType.default_price);
-                                                   }
-                                               }}
-                                               className={`p-3 border-b ${
-                                                   selectedJobType === jobType.id
-                                                       ? isDark ? 'bg-primary/20' : 'bg-primary/10'
-                                                       : isDark ? 'bg-card-dark' : 'bg-card'
-                                               } ${isDark ? 'border-border-dark' : 'border-border'}`}
-                                           >
-                                               <View className="flex-row items-center justify-between">
-                                                   <Text
-                                                       style={{color: selectedJobType === jobType.id ? '#10b981' : (isDark ? '#f1f5f9' : '#0f172a')}}
-                                                       className={`text-sm ${selectedJobType === jobType.id ? 'font-bold' : ''}`}
-                                                   >
-                                                       {jobType.name}
-                                                   </Text>
-                                                   {selectedJobType === jobType.id && (
-                                                       <Ionicons name="checkmark" size={20} color="#10b981"/>
-                                                   )}
-                                               </View>
-                                           </Pressable>
+                                                onPress={() => {
+                                                    setSelectedJobType(jobType.id);
+                                                    // Pre-populate price with default when picking a new job type
+                                                    if (!isEditing) {
+                                                        setPrice(jobType.default_price);
+                                                    }
+                                                }}
+                                                className={`p-3 border-b ${
+                                                    selectedJobType === jobType.id
+                                                        ? isDark ? 'bg-primary/20' : 'bg-primary/10'
+                                                        : isDark ? 'bg-card-dark' : 'bg-card'
+                                                } ${isDark ? 'border-border-dark' : 'border-border'}`}
+                                            >
+                                                <View className="flex-row items-center justify-between">
+                                                    <Text
+                                                        style={{color: selectedJobType === jobType.id ? '#10b981' : (isDark ? '#f1f5f9' : '#0f172a')}}
+                                                        className={`text-sm ${selectedJobType === jobType.id ? 'font-bold' : ''}`}
+                                                    >
+                                                        {jobType.name}
+                                                    </Text>
+                                                    {selectedJobType === jobType.id && (
+                                                        <Ionicons name="checkmark" size={20} color="#10b981"/>
+                                                    )}
+                                                </View>
+                                            </Pressable>
                                         ))}
                                     </View>
                                 </View>
@@ -918,7 +945,9 @@ export default function Work() {
                                             editable={!saving}
                                         />
                                         <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-xs mt-1">
-                                            Default: ${jobTypes.find(j => j.id === selectedJobType)?.default_price || '0'} — leave blank or edit to override
+                                            Default:
+                                            ${jobTypes.find(j => j.id === selectedJobType)?.default_price || '0'} —
+                                            leave blank or edit to override
                                         </Text>
                                     </View>
                                 )}
@@ -991,7 +1020,10 @@ export default function Work() {
                     visible={showRecurringModal}
                     animationType="fade"
                     transparent={true}
-                    onRequestClose={() => { setShowRecurringModal(false); resetRecurringModal(); }}
+                    onRequestClose={() => {
+                        setShowRecurringModal(false);
+                        resetRecurringModal();
+                    }}
                 >
                     <View className="flex-1 bg-black/50 items-center justify-center px-4">
                         <View className={`${isDark ? 'bg-card-dark' : 'bg-card'} w-full rounded-2xl p-6 max-w-md`}>
@@ -999,7 +1031,10 @@ export default function Work() {
                                 <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="text-xl font-bold">
                                     {isEditingRecurring ? 'Edit Recurring Job' : 'New Recurring Job'}
                                 </Text>
-                                <Pressable onPress={() => { setShowRecurringModal(false); resetRecurringModal(); }}>
+                                <Pressable onPress={() => {
+                                    setShowRecurringModal(false);
+                                    resetRecurringModal();
+                                }}>
                                     <Ionicons name="close" size={24} color={isDark ? '#f1f5f9' : '#0f172a'}/>
                                 </Pressable>
                             </View>
@@ -1007,14 +1042,21 @@ export default function Work() {
                             <ScrollView>
                                 {/* Job Type */}
                                 <View className="mb-4">
-                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="text-sm font-semibold mb-2">
+                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
+                                          className="text-sm font-semibold mb-2">
                                         Job Type
                                     </Text>
-                                    <View className={`border rounded-lg overflow-hidden ${isDark ? 'border-border-dark' : 'border-border'}`}>
+                                    <View
+                                        className={`border rounded-lg overflow-hidden ${isDark ? 'border-border-dark' : 'border-border'}`}>
                                         {jobTypes.map((jobType) => (
                                             <Pressable
                                                 key={jobType.id}
-                                                onPress={() => setRecurringJobType(jobType.id)}
+                                                onPress={() => {
+                                                    setRecurringJobType(jobType.id);
+                                                    if (!isEditingRecurring) {
+                                                        setRecurringPrice(jobType.default_price);
+                                                    }
+                                                }}
                                                 className={`p-3 border-b ${recurringJobType === jobType.id ? (isDark ? 'bg-primary/20' : 'bg-primary/10') : (isDark ? 'bg-card-dark' : 'bg-card')} ${isDark ? 'border-border-dark' : 'border-border'}`}
                                             >
                                                 <View className="flex-row items-center justify-between">
@@ -1033,12 +1075,35 @@ export default function Work() {
                                     </View>
                                 </View>
 
+                                {/* Price */}
+                                {recurringJobType && (
+                                    <View className="mb-4">
+                                        <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="text-sm font-semibold mb-2">
+                                            Price
+                                        </Text>
+                                        <TextInput
+                                            placeholder={jobTypes.find((j) => j.id === recurringJobType)?.default_price || '0.00'}
+                                            placeholderTextColor={isDark ? '#64748b' : '#9ca3af'}
+                                            keyboardType="decimal-pad"
+                                            className={`px-3 py-2 rounded-lg border ${isDark ? 'bg-input-dark text-foreground-dark border-border-dark' : 'bg-input text-foreground border-border'}`}
+                                            value={recurringPrice}
+                                            onChangeText={setRecurringPrice}
+                                            editable={!savingRecurring}
+                                        />
+                                        <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-xs mt-1">
+                                            Default: ${jobTypes.find((j) => j.id === recurringJobType)?.default_price || '0'} — leave blank to follow job type default
+                                        </Text>
+                                    </View>
+                                )}
+
                                 {/* Recurrence Pattern */}
                                 <View className="mb-4">
-                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="text-sm font-semibold mb-2">
+                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
+                                          className="text-sm font-semibold mb-2">
                                         Repeat
                                     </Text>
-                                    <View className={`border rounded-lg overflow-hidden ${isDark ? 'border-border-dark' : 'border-border'}`}>
+                                    <View
+                                        className={`border rounded-lg overflow-hidden ${isDark ? 'border-border-dark' : 'border-border'}`}>
                                         {RECURRENCE_PATTERNS.map((p) => (
                                             <Pressable
                                                 key={p.value}
@@ -1063,7 +1128,8 @@ export default function Work() {
 
                                 {/* Start Date */}
                                 <View className="mb-4">
-                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="text-sm font-semibold mb-2">
+                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
+                                          className="text-sm font-semibold mb-2">
                                         Start Date (YYYY-MM-DD)
                                     </Text>
                                     <TextInput
@@ -1078,7 +1144,8 @@ export default function Work() {
 
                                 {/* End Date */}
                                 <View className="mb-4">
-                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="text-sm font-semibold mb-2">
+                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
+                                          className="text-sm font-semibold mb-2">
                                         End Date (optional, YYYY-MM-DD)
                                     </Text>
                                     <TextInput
@@ -1093,7 +1160,8 @@ export default function Work() {
 
                                 {/* Notes */}
                                 <View className="mb-4">
-                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="text-sm font-semibold mb-2">
+                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
+                                          className="text-sm font-semibold mb-2">
                                         Notes (optional)
                                     </Text>
                                     <TextInput
@@ -1112,7 +1180,8 @@ export default function Work() {
                                     onPress={() => setRecurringIsActive(!recurringIsActive)}
                                     className={`flex-row items-center gap-3 p-3 rounded-lg border mb-6 ${isDark ? 'border-border-dark' : 'border-border'}`}
                                 >
-                                    <View className={`w-6 h-6 rounded border-2 items-center justify-center ${recurringIsActive ? 'bg-primary border-primary' : (isDark ? 'border-border-dark' : 'border-border')}`}>
+                                    <View
+                                        className={`w-6 h-6 rounded border-2 items-center justify-center ${recurringIsActive ? 'bg-primary border-primary' : (isDark ? 'border-border-dark' : 'border-border')}`}>
                                         {recurringIsActive && <Ionicons name="checkmark" size={16} color="#ffffff"/>}
                                     </View>
                                     <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="text-sm">
@@ -1123,11 +1192,15 @@ export default function Work() {
                                 {/* Action Buttons */}
                                 <View className="flex-row gap-3">
                                     <Pressable
-                                        onPress={() => { setShowRecurringModal(false); resetRecurringModal(); }}
+                                        onPress={() => {
+                                            setShowRecurringModal(false);
+                                            resetRecurringModal();
+                                        }}
                                         className={`flex-1 px-4 py-3 rounded-lg border active:opacity-80 ${isDark ? 'border-border-dark' : 'border-border'}`}
                                         disabled={savingRecurring}
                                     >
-                                        <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}} className="text-center font-semibold">
+                                        <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
+                                              className="text-center font-semibold">
                                             Cancel
                                         </Text>
                                     </Pressable>
@@ -1150,4 +1223,3 @@ export default function Work() {
         </SafeAreaView>
     );
 }
-

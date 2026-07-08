@@ -530,7 +530,7 @@ export default function Tracking() {
                                                                         </Text>
                                                                         <View className="flex-row items-center gap-1">
                                                                             {log.price !== null && log.price !== undefined && (
-                                                                                <Text style={{color: '#f59e0b'}} className="text-xs">✎</Text>
+                                                                                <Ionicons name="create-outline" size={12} color="#f59e0b"/>
                                                                             )}
                                                                             <Text
                                                                                 style={{color: isDark ? '#94a3b8' : '#64748b'}}
@@ -799,4 +799,3 @@ export default function Tracking() {
         </SafeAreaView>
     );
 }
-

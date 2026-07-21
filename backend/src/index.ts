@@ -1082,7 +1082,7 @@ app.post('/api/refund', async (req: Request, res: Response): Promise<void> => {
 
         const paymentIntentId = await fetchPaymentIntentIdForInvoice(invoiceId);
         if (!paymentIntentId) {
-            res.status(404).json({error: 'No succeeded payment found for this invoice'});
+            res.status(404).json({error: 'No succeeded payment found for this invoice. Ensure the payment was completed before attempting a refund.'});
             return;
         }
 
@@ -1092,21 +1092,28 @@ app.post('/api/refund', async (req: Request, res: Response): Promise<void> => {
             ? reason
             : undefined;
 
+        // Issue the refund via Stripe
         const refund = await stripe.refunds.create({
             payment_intent: paymentIntentId,
             amount: Math.round(amount * 100),
             ...(normalizedStripeReason ? {reason: normalizedStripeReason} : {}),
         });
 
-        await insertRefundRecord({
-            invoiceId,
-            clerkId: invoice.clerk_id,
-            amount,
-            currency: refund.currency,
-            stripeRefundId: refund.id,
-            reason: reason || null,
-        });
+        // Persist refund record — non-blocking; Stripe already processed the refund
+        try {
+            await insertRefundRecord({
+                invoiceId,
+                clerkId: invoice.clerk_id,
+                amount,
+                currency: refund.currency,
+                stripeRefundId: refund.id,
+                reason: reason || null,
+            });
+        } catch (recordError) {
+            console.warn('Could not save refund record (run migration 16):', recordError);
+        }
 
+        // Determine if full refund and update invoice status
         const {url, serviceRoleKey} = getSupabaseConfig();
         const invResponse = await fetch(
             `${url}/rest/v1/invoices?id=eq.${encodeURIComponent(invoiceId)}&select=total`,
@@ -1119,7 +1126,14 @@ app.post('/api/refund', async (req: Request, res: Response): Promise<void> => {
         }
 
         const isFullRefund = invoiceTotal !== null && Math.round(amount * 100) >= Math.round(invoiceTotal * 100);
-        await updateInvoicePaymentState(invoiceId, isFullRefund ? 'refunded' : 'succeeded');
+
+        // Try setting refunded status; fall back gracefully if constraint not yet applied
+        try {
+            await updateInvoicePaymentState(invoiceId, isFullRefund ? 'refunded' : 'succeeded');
+        } catch {
+            // Migration 16 may not have been applied yet — set to failed as fallback
+            await updateInvoicePaymentState(invoiceId, 'failed');
+        }
 
         res.json({
             refundId: refund.id,
@@ -1128,8 +1142,9 @@ app.post('/api/refund', async (req: Request, res: Response): Promise<void> => {
             isFullRefund,
         });
     } catch (error) {
-        console.error('Refund failed:', error);
-        res.status(500).json({error: 'Failed to process refund'});
+        const message = error instanceof Error ? error.message : String(error);
+        console.error('Refund failed:', message);
+        res.status(500).json({error: `Failed to process refund: ${message}`});
     }
 });
 

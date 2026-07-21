@@ -288,9 +288,10 @@ export default function InvoicesTab() {
         const invoice = invoices.find((inv) => inv.id === refundingInvoiceId);
         if (!invoice || !refundAmount) return;
 
+        const remaining = invoice.total - (invoice.total_refunded ?? 0);
         const amount = parseFloat(refundAmount);
-        if (isNaN(amount) || amount <= 0 || amount > invoice.total) {
-            showSnackbar('Enter a valid refund amount (max: ' + invoice.total.toFixed(2) + ')', 'error');
+        if (isNaN(amount) || amount <= 0 || amount > remaining) {
+            showSnackbar(`Enter a valid refund amount (max: $${remaining.toFixed(2)})`, 'error');
             return;
         }
 
@@ -580,27 +581,44 @@ export default function InvoicesTab() {
                                             ) : null}
                                         </View>
 
-                                        <View className="flex-row flex-wrap gap-3">
+                                        {invoice.refunds && invoice.refunds.length > 0 ? (
+                                            <View className="gap-1">
+                                                <Text className="text-xs font-semibold text-orange-500">Refund Notes</Text>
+                                                {invoice.refunds.map((refund) => (
+                                                    <View key={refund.id} className="flex-row items-start gap-2">
+                                                        <Text className="text-xs font-semibold text-orange-500">-${Number(refund.amount).toFixed(2)}</Text>
+                                                        {refund.reason ? (
+                                                            <Text className="text-xs text-muted dark:text-muted-dark flex-1">{refund.reason}</Text>
+                                                        ) : (
+                                                            <Text className="text-xs text-muted dark:text-muted-dark italic">No note</Text>
+                                                        )}
+                                                    </View>
+                                                ))}
+                                            </View>
+                                        ) : null}
+
+                                        <View className="flex-row items-center gap-3">
                                             <Pressable
                                                 onPress={() => handleRedownload(invoice)}
                                                 disabled={!invoicePayload || redownloadingInvoiceId === invoice.id}
-                                                className={`flex-1 min-w-[140px] rounded-lg px-4 py-3 items-center ${!invoicePayload || redownloadingInvoiceId === invoice.id ? 'bg-muted dark:bg-muted-dark opacity-60' : 'bg-primary'}`}
+                                                className={`rounded-lg px-3 py-2 items-center flex-row gap-2 ${!invoicePayload || redownloadingInvoiceId === invoice.id ? 'bg-muted dark:bg-muted-dark opacity-60' : 'bg-primary'}`}
                                             >
-                                                <Text className="text-white font-semibold">
-                                                    {redownloadingInvoiceId === invoice.id ? 'Re-downloading...' : 'Re-download'}
+                                                <Ionicons name="download-outline" size={16} color="#ffffff" />
+                                                <Text className="text-white text-sm font-semibold">
+                                                    {redownloadingInvoiceId === invoice.id ? 'Downloading…' : 'PDF'}
                                                 </Text>
                                             </Pressable>
 
-                                            {invoice.payment_status === 'succeeded' ? (
+                                            {invoice.payment_status === 'succeeded' && invoice.total_refunded < invoice.total ? (
                                                 <Pressable
                                                     onPress={() => {
                                                         setRefundingInvoiceId(invoice.id);
-                                                        setRefundAmount(invoice.total.toFixed(2));
+                                                        setRefundAmount((invoice.total - (invoice.total_refunded ?? 0)).toFixed(2));
                                                         setRefundReason('');
                                                     }}
-                                                    className="rounded-lg px-4 py-3 items-center bg-orange-500"
+                                                    className="rounded-lg px-3 py-2 items-center bg-orange-500"
                                                 >
-                                                    <Text className="text-white font-semibold">Refund</Text>
+                                                    <Text className="text-white text-sm font-semibold">Refund</Text>
                                                 </Pressable>
                                             ) : null}
                                         </View>
@@ -765,7 +783,7 @@ export default function InvoicesTab() {
 
                         {refundingInvoice ? (
                             <Text className={`text-sm mb-4 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                                {refundingInvoice.invoice_number} • Max refund ${refundingInvoice.total.toFixed(2)}
+                                {refundingInvoice.invoice_number} • Max ${(refundingInvoice.total - (refundingInvoice.total_refunded ?? 0)).toFixed(2)} remaining
                             </Text>
                         ) : null}
 

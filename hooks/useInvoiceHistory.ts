@@ -12,7 +12,7 @@
 
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {useSupabaseClient} from '@/lib/useSupabaseClient';
-import {Client, Invoice, InvoiceInsert} from '@/lib/types';
+import {Client, Invoice, InvoiceInsert, Refund} from '@/lib/types';
 
 export type InvoiceStatus = 'sent' | 'paid' | 'overdue';
 
@@ -25,10 +25,12 @@ export interface InvoiceHistoryFilters {
 
 export interface InvoiceHistoryRecord extends Invoice {
     client: Client | null;
+    refunds: Refund[];
 }
 
 interface InvoiceHistoryQueryRow extends Invoice {
     client: Client | Client[] | null;
+    refunds: Refund[] | null;
 }
 
 interface UseInvoiceHistoryReturn {
@@ -72,7 +74,7 @@ export function useInvoiceHistory(): UseInvoiceHistoryReturn {
 
             let query = supabaseRef.current
                 .from('invoices')
-                .select('*, client(*)')
+                .select('*, client(*), refunds(*)')
                 .order('invoice_date', {ascending: false})
                 .order('created_at', {ascending: false});
 
@@ -101,6 +103,7 @@ export function useInvoiceHistory(): UseInvoiceHistoryReturn {
             const normalizedInvoices = ((data || []) as unknown as InvoiceHistoryQueryRow[]).map((invoice) => ({
                 ...invoice,
                 client: normalizeClient(invoice.client),
+                refunds: invoice.refunds ?? [],
             }));
 
             setInvoices(normalizedInvoices);

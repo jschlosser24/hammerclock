@@ -137,6 +137,7 @@ export type Database = {
                     stripe_payment_link: string | null
                     status: string
                     total: number
+                    total_refunded: number
                 }
                 Insert: {
                     client_id: string
@@ -152,6 +153,7 @@ export type Database = {
                     stripe_payment_link?: string | null
                     status?: string
                     total: number
+                    total_refunded?: number
                 }
                 Update: {
                     client_id?: string
@@ -167,6 +169,7 @@ export type Database = {
                     stripe_payment_link?: string | null
                     status?: string
                     total?: number
+                    total_refunded?: number
                 }
                 Relationships: [
                     {

@@ -570,6 +570,14 @@ export default function InvoicesTab() {
                                                     ${invoice.total.toFixed(2)}
                                                 </Text>
                                             </View>
+                                            {invoice.total_refunded > 0 ? (
+                                               <View>
+                                                   <Text className="text-xs font-semibold text-orange-500">Refunded</Text>
+                                                   <Text className="text-sm font-semibold text-orange-500 mt-1">
+                                                       -${invoice.total_refunded.toFixed(2)}
+                                                   </Text>
+                                               </View>
+                                            ) : null}
                                         </View>
 
                                         <View className="flex-row flex-wrap gap-3">

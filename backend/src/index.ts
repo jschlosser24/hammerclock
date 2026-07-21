@@ -1113,27 +1113,37 @@ app.post('/api/refund', async (req: Request, res: Response): Promise<void> => {
             console.warn('Could not save refund record (run migration 16):', recordError);
         }
 
-        // Determine if full refund and update invoice status
+        // Determine if full refund
         const {url, serviceRoleKey} = getSupabaseConfig();
         const invResponse = await fetch(
-            `${url}/rest/v1/invoices?id=eq.${encodeURIComponent(invoiceId)}&select=total`,
+            `${url}/rest/v1/invoices?id=eq.${encodeURIComponent(invoiceId)}&select=total,total_refunded`,
             {headers: {apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}`}}
         );
         let invoiceTotal: number | null = null;
+        let currentTotalRefunded = 0;
         if (invResponse.ok) {
-            const invData = await invResponse.json() as Array<{total: number}>;
+            const invData = await invResponse.json() as Array<{total: number; total_refunded: number}>;
             invoiceTotal = invData[0]?.total ?? null;
+            currentTotalRefunded = invData[0]?.total_refunded ?? 0;
         }
 
-        const isFullRefund = invoiceTotal !== null && Math.round(amount * 100) >= Math.round(invoiceTotal * 100);
+        const newTotalRefunded = currentTotalRefunded + amount;
+        const isFullRefund = invoiceTotal !== null && Math.round(newTotalRefunded * 100) >= Math.round(invoiceTotal * 100);
 
-        // Try setting refunded status; fall back gracefully if constraint not yet applied
-        try {
-            await updateInvoicePaymentState(invoiceId, isFullRefund ? 'refunded' : 'succeeded');
-        } catch {
-            // Migration 16 may not have been applied yet — set to failed as fallback
-            await updateInvoicePaymentState(invoiceId, 'failed');
-        }
+        // Update total_refunded; mark fully-refunded invoices back to sent
+        await fetch(`${url}/rest/v1/invoices?id=eq.${encodeURIComponent(invoiceId)}`, {
+            method: 'PATCH',
+            headers: {
+                apikey: serviceRoleKey,
+                Authorization: `Bearer ${serviceRoleKey}`,
+                'Content-Type': 'application/json',
+                Prefer: 'return=minimal',
+            },
+            body: JSON.stringify({
+                total_refunded: newTotalRefunded,
+                ...(isFullRefund ? {status: 'sent', payment_status: 'succeeded'} : {}),
+            }),
+        });
 
         res.json({
             refundId: refund.id,

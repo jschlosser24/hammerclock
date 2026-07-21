@@ -106,20 +106,23 @@ export default function PaymentInvoiceScreen() {
         if (invoice.paymentStatus === 'succeeded' || invoice.status === 'paid') {
             return {
                 label: 'Paid',
-                classes: 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30',
+                containerClasses: 'bg-emerald-500/15 border-emerald-500/30',
+                textClasses: 'text-emerald-600 dark:text-emerald-400',
             };
         }
 
         if (invoice.status === 'overdue') {
             return {
                 label: 'Overdue',
-                classes: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-500/10 dark:text-red-300 dark:border-red-500/30',
+                containerClasses: 'bg-red-500/15 border-red-500/30',
+                textClasses: 'text-red-600 dark:text-red-400',
             };
         }
 
         return {
             label: 'Open',
-            classes: 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30',
+            containerClasses: 'bg-amber-500/15 border-amber-500/30',
+            textClasses: 'text-amber-600 dark:text-amber-400',
         };
     }, [invoice]);
 
@@ -225,8 +228,8 @@ export default function PaymentInvoiceScreen() {
                                 </Text>
                             </View>
                             {statusBadge ? (
-                                <View className={`rounded-full border px-4 py-2 ${statusBadge.classes}`}>
-                                    <Text className="text-sm font-semibold uppercase">{statusBadge.label}</Text>
+                                <View className={`rounded-full border px-4 py-2 ${statusBadge.containerClasses}`}>
+                                    <Text className={`text-sm font-semibold uppercase ${statusBadge.textClasses}`}>{statusBadge.label}</Text>
                                 </View>
                             ) : null}
                         </View>

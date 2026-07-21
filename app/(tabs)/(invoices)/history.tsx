@@ -748,23 +748,22 @@ export default function InvoicesTab() {
                 >
                     <Pressable
                         onPress={(event) => event.stopPropagation()}
-                        className={`rounded-lg p-4 m-4 w-80 border ${isDark ? 'bg-gray-800 border-border-dark' : 'bg-white border-border'}`}
-                        style={{backgroundColor: isDark ? '#1f2937' : '#ffffff'}}
+                        className="rounded-2xl p-6 m-4 w-80 bg-card dark:bg-card-dark border border-border dark:border-border-dark"
                     >
-                        <Text className={`text-lg font-bold mb-2 ${isDark ? 'text-white' : 'text-foreground'}`}>
+                        <Text className="text-lg font-bold mb-1 text-foreground dark:text-foreground-dark">
                             Issue Refund
                         </Text>
 
                         {refundingInvoice ? (
-                            <Text className="text-sm text-muted dark:text-muted-dark mb-4">
-                                {refundingInvoice.invoice_number} • Max refund ${refundingInvoice.total.toFixed(2)}
+                            <Text className="text-sm text-muted dark:text-muted-dark mb-5">
+                                {refundingInvoice.invoice_number} · Max ${refundingInvoice.total.toFixed(2)}
                             </Text>
                         ) : null}
 
                         <View className="gap-4">
                             <View>
                                 <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-2">
-                                    Amount
+                                    Amount ($)
                                 </Text>
                                 <TextInput
                                     value={refundAmount}
@@ -773,7 +772,7 @@ export default function InvoicesTab() {
                                     placeholderTextColor={isDark ? '#64748b' : '#9ca3af'}
                                     keyboardType="numeric"
                                     editable={!isSubmittingRefund}
-                                    className="rounded-lg border border-border dark:border-border-dark bg-background dark:bg-background-dark px-4 py-3 text-foreground dark:text-foreground-dark"
+                                    className="rounded-xl border border-border dark:border-border-dark bg-background dark:bg-background-dark px-4 py-3 text-foreground dark:text-foreground-dark"
                                 />
                             </View>
 
@@ -788,7 +787,7 @@ export default function InvoicesTab() {
                                     placeholderTextColor={isDark ? '#64748b' : '#9ca3af'}
                                     editable={!isSubmittingRefund}
                                     multiline
-                                    className="rounded-lg border border-border dark:border-border-dark bg-background dark:bg-background-dark px-4 py-3 text-foreground dark:text-foreground-dark min-h-[96px]"
+                                    className="rounded-xl border border-border dark:border-border-dark bg-background dark:bg-background-dark px-4 py-3 text-foreground dark:text-foreground-dark min-h-[80px]"
                                     textAlignVertical="top"
                                 />
                             </View>
@@ -798,14 +797,14 @@ export default function InvoicesTab() {
                             <Pressable
                                 onPress={() => setRefundingInvoiceId(null)}
                                 disabled={isSubmittingRefund}
-                                className="flex-1 rounded-lg border border-border dark:border-border-dark p-3 items-center"
+                                className="flex-1 rounded-xl border border-border dark:border-border-dark bg-background dark:bg-background-dark p-3 items-center active:opacity-70"
                             >
                                 <Text className="text-foreground dark:text-foreground-dark font-semibold">Cancel</Text>
                             </Pressable>
                             <Pressable
                                 onPress={handleRefund}
                                 disabled={isSubmittingRefund}
-                                className={`flex-1 rounded-lg p-3 items-center ${isSubmittingRefund ? 'bg-orange-500/60' : 'bg-orange-500'}`}
+                                className={`flex-1 rounded-xl p-3 items-center ${isSubmittingRefund ? 'bg-orange-500/60' : 'bg-orange-500 active:opacity-80'}`}
                             >
                                 {isSubmittingRefund ? (
                                     <ActivityIndicator size="small" color="#ffffff"/>

@@ -1000,8 +1000,8 @@ app.post('/api/create-payment-link', async (req: Request, res: Response): Promis
                 },
             ],
             mode: 'payment',
-            success_url: `${appUrl}/payment-success`,
-            cancel_url: `${appUrl}/payment-cancel`,
+            success_url: `${appUrl}/payment-success?sessionId={CHECKOUT_SESSION_ID}&invoiceId=${encodeURIComponent(invoiceId)}`,
+            cancel_url: `${appUrl}/payment-cancel?invoiceId=${encodeURIComponent(invoiceId)}`,
             customer_email: clientEmail,
             metadata,
             payment_intent_data: {
@@ -1136,6 +1136,65 @@ app.post('/api/refund', async (req: Request, res: Response): Promise<void> => {
 // Health check
 app.get('/health', (req: Request, res: Response) => {
     res.json({status: 'ok', timestamp: new Date().toISOString()});
+});
+
+// Verify a Stripe checkout session and sync invoice status immediately.
+// Called by the payment-success page after Stripe redirects back, so
+// status updates even if the webhook hasn't fired yet (e.g. local dev).
+app.post('/api/verify-payment', async (req: Request, res: Response): Promise<void> => {
+    const stripe = getStripeClient();
+    if (!stripe) {
+        res.status(503).json({error: 'Stripe payments are not configured'});
+        return;
+    }
+    if (!hasSupabaseConfig()) {
+        res.status(503).json({error: 'Supabase service role configuration is missing'});
+        return;
+    }
+
+    try {
+        const {sessionId} = req.body as {sessionId?: string};
+        if (!sessionId || typeof sessionId !== 'string') {
+            res.status(400).json({error: 'sessionId is required'});
+            return;
+        }
+
+        const session = await stripe.checkout.sessions.retrieve(sessionId);
+        const metadata = getCheckoutMetadata(session.metadata);
+        const invoiceId = metadata.invoice_id;
+
+        if (!invoiceId) {
+            res.status(400).json({error: 'Session is missing invoice metadata'});
+            return;
+        }
+
+        if (session.payment_status === 'paid') {
+            const invoice = await fetchInvoiceWebhookRecord(invoiceId);
+            await updateInvoicePaymentState(invoiceId, 'succeeded', 'paid');
+            // Insert payment record if not already present (idempotent-safe via unique Stripe session)
+            try {
+                await insertPaymentRecord({
+                    invoiceId,
+                    clerkId: invoice.clerk_id,
+                    amount: (session.amount_total || 0) / 100,
+                    currency: session.currency || 'usd',
+                    status: 'succeeded',
+                    stripePaymentIntentId: getStripeReferenceId(session.payment_intent),
+                    stripePaymentLink: session.url || null,
+                    paymentMethod: session.payment_method_types?.join(', ') || null,
+                    paidAt: new Date().toISOString(),
+                });
+            } catch {
+                // Ignore duplicate insert errors — webhook may have already recorded it
+            }
+            res.json({verified: true, invoiceId, status: 'paid'});
+        } else {
+            res.json({verified: false, invoiceId, status: session.payment_status});
+        }
+    } catch (error) {
+        console.error('Payment verification failed:', error);
+        res.status(500).json({error: 'Failed to verify payment'});
+    }
 });
 
 app.listen(PORT, () => {

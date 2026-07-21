@@ -11,13 +11,22 @@
  */
 
 import {Ionicons} from '@expo/vector-icons';
-import {useRouter} from 'expo-router';
+import {useLocalSearchParams, useRouter} from 'expo-router';
 import React from 'react';
 import {Pressable, Text, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 
 export default function PaymentCancelScreen() {
     const router = useRouter();
+    const {invoiceId} = useLocalSearchParams<{invoiceId?: string}>();
+
+    const handleTryAgain = () => {
+        if (invoiceId) {
+            router.replace(`/pay/${invoiceId}` as never);
+        } else {
+            router.back();
+        }
+    };
 
     return (
         <SafeAreaView className="flex-1 bg-slate-50 dark:bg-slate-950">
@@ -33,7 +42,7 @@ export default function PaymentCancelScreen() {
                         Your payment was not completed. Please try again or contact the business.
                     </Text>
                     <Pressable
-                        onPress={() => router.back()}
+                        onPress={handleTryAgain}
                         className="mt-8 rounded-2xl bg-emerald-500 px-6 py-4 active:opacity-80"
                     >
                         <Text className="text-base font-semibold text-white">Try Again</Text>

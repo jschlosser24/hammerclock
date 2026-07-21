@@ -10,12 +10,13 @@
  * See the LICENSE file in the root directory for full terms.
  */
 
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
 import {Calendar} from 'react-native-calendars';
 import {useColorScheme} from '@/components/useColorScheme';
+import {useFocusEffect} from '@react-navigation/native';
 import {Footer} from '@/components/Footer';
 import {useSnackbar} from '@/lib/SnackbarContext';
 import {useClient} from '@/hooks/useClient';
@@ -210,18 +211,20 @@ export default function InvoicesTab() {
     const [refundReason, setRefundReason] = useState('');
     const [isSubmittingRefund, setIsSubmittingRefund] = useState(false);
 
-    useEffect(() => {
-        if (!invoiceHistoryReady) {
-            return;
-        }
+    useFocusEffect(
+        useCallback(() => {
+            if (!invoiceHistoryReady) {
+                return;
+            }
 
-        fetchInvoices({
-            clientId: selectedClientId || undefined,
-            startDate: startDate || undefined,
-            endDate: endDate || undefined,
-            status: selectedStatus === 'all' ? undefined : selectedStatus,
-        });
-    }, [invoiceHistoryReady, selectedClientId, startDate, endDate, selectedStatus, fetchInvoices]);
+            fetchInvoices({
+                clientId: selectedClientId || undefined,
+                startDate: startDate || undefined,
+                endDate: endDate || undefined,
+                status: selectedStatus === 'all' ? undefined : selectedStatus,
+            });
+        }, [invoiceHistoryReady, selectedClientId, startDate, endDate, selectedStatus, fetchInvoices])
+    );
 
     const selectedClient = useMemo(
         () => clients.find((client) => client.id === selectedClientId) || null,

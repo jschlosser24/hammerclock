@@ -131,10 +131,13 @@ export type Database = {
                     id: string
                     invoice_date: string
                     invoice_number: string
+                    payment_status: string
                     payload: Json | null
                     pdf_url: string | null
+                    stripe_payment_link: string | null
                     status: string
                     total: number
+                    total_refunded: number
                 }
                 Insert: {
                     client_id: string
@@ -144,10 +147,13 @@ export type Database = {
                     id?: string
                     invoice_date: string
                     invoice_number: string
+                    payment_status?: string
                     payload?: Json | null
                     pdf_url?: string | null
+                    stripe_payment_link?: string | null
                     status?: string
                     total: number
+                    total_refunded?: number
                 }
                 Update: {
                     client_id?: string
@@ -157,10 +163,13 @@ export type Database = {
                     id?: string
                     invoice_date?: string
                     invoice_number?: string
+                    payment_status?: string
                     payload?: Json | null
                     pdf_url?: string | null
+                    stripe_payment_link?: string | null
                     status?: string
                     total?: number
+                    total_refunded?: number
                 }
                 Relationships: [
                     {
@@ -168,6 +177,97 @@ export type Database = {
                         columns: ["client_id"]
                         isOneToOne: false
                         referencedRelation: "client"
+                        referencedColumns: ["id"]
+                    },
+                ]
+            }
+            payments: {
+                Row: {
+                    amount: number
+                    clerk_id: string
+                    created_at: string | null
+                    currency: string
+                    id: string
+                    invoice_id: string
+                    paid_at: string | null
+                    payment_method: string | null
+                    status: string
+                    stripe_payment_intent_id: string | null
+                    stripe_payment_link: string | null
+                }
+                Insert: {
+                    amount: number
+                    clerk_id: string
+                    created_at?: string | null
+                    currency?: string
+                    id?: string
+                    invoice_id: string
+                    paid_at?: string | null
+                    payment_method?: string | null
+                    status?: string
+                    stripe_payment_intent_id?: string | null
+                    stripe_payment_link?: string | null
+                }
+                Update: {
+                    amount?: number
+                    clerk_id?: string
+                    created_at?: string | null
+                    currency?: string
+                    id?: string
+                    invoice_id?: string
+                    paid_at?: string | null
+                    payment_method?: string | null
+                    status?: string
+                    stripe_payment_intent_id?: string | null
+                    stripe_payment_link?: string | null
+                }
+                Relationships: [
+                    {
+                        foreignKeyName: "fk_invoice"
+                        columns: ["invoice_id"]
+                        isOneToOne: false
+                        referencedRelation: "invoices"
+                        referencedColumns: ["id"]
+                    },
+                ]
+            }
+            refunds: {
+                Row: {
+                    id: string
+                    invoice_id: string
+                    clerk_id: string
+                    amount: number
+                    currency: string
+                    stripe_refund_id: string | null
+                    reason: string | null
+                    created_at: string | null
+                }
+                Insert: {
+                    id?: string
+                    invoice_id: string
+                    clerk_id: string
+                    amount: number
+                    currency?: string
+                    stripe_refund_id?: string | null
+                    reason?: string | null
+                    created_at?: string | null
+                }
+                Update: {
+                    id?: string
+                    invoice_id?: string
+                    clerk_id?: string
+                    amount?: number
+                    currency?: string
+                    stripe_refund_id?: string | null
+                    reason?: string | null
+                    created_at?: string | null
+                }
+                Relationships: [
+                    {
+                        foreignKeyName: "fk_refund_invoice"
+                        columns: ["invoice_id"]
+                        isOneToOne: false
+                        referencedRelation: "invoices"
                         referencedColumns: ["id"]
                     },
                 ]

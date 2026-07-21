@@ -748,22 +748,23 @@ export default function InvoicesTab() {
                 >
                     <Pressable
                         onPress={(event) => event.stopPropagation()}
-                        className="rounded-2xl p-6 m-4 w-80 bg-card dark:bg-card-dark border border-border dark:border-border-dark"
+                        className={`rounded-lg p-4 m-4 w-80 border ${isDark ? 'bg-gray-800 border-border-dark' : 'bg-white border-border'}`}
+                        style={{backgroundColor: isDark ? '#1f2937' : '#ffffff'}}
                     >
-                        <Text className="text-lg font-bold mb-1 text-foreground dark:text-foreground-dark">
+                        <Text className={`text-lg font-bold mb-2 ${isDark ? 'text-white' : 'text-foreground'}`}>
                             Issue Refund
                         </Text>
 
                         {refundingInvoice ? (
-                            <Text className="text-sm text-muted dark:text-muted-dark mb-5">
-                                {refundingInvoice.invoice_number} · Max ${refundingInvoice.total.toFixed(2)}
+                            <Text className={`text-sm mb-4 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                                {refundingInvoice.invoice_number} • Max refund ${refundingInvoice.total.toFixed(2)}
                             </Text>
                         ) : null}
 
                         <View className="gap-4">
                             <View>
-                                <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-2">
-                                    Amount ($)
+                                <Text className={`text-sm font-semibold mb-2 ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>
+                                    Amount
                                 </Text>
                                 <TextInput
                                     value={refundAmount}
@@ -772,12 +773,18 @@ export default function InvoicesTab() {
                                     placeholderTextColor={isDark ? '#64748b' : '#9ca3af'}
                                     keyboardType="numeric"
                                     editable={!isSubmittingRefund}
-                                    className="rounded-xl border border-border dark:border-border-dark bg-background dark:bg-background-dark px-4 py-3 text-foreground dark:text-foreground-dark"
+                                    className="rounded-lg px-4 py-3"
+                                    style={{
+                                        backgroundColor: isDark ? '#374151' : '#f1f5f9',
+                                        color: isDark ? '#f1f5f9' : '#1e293b',
+                                        borderWidth: 1,
+                                        borderColor: isDark ? '#4b5563' : '#e2e8f0',
+                                    }}
                                 />
                             </View>
 
                             <View>
-                                <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-2">
+                                <Text className={`text-sm font-semibold mb-2 ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>
                                     Reason (optional)
                                 </Text>
                                 <TextInput
@@ -787,7 +794,13 @@ export default function InvoicesTab() {
                                     placeholderTextColor={isDark ? '#64748b' : '#9ca3af'}
                                     editable={!isSubmittingRefund}
                                     multiline
-                                    className="rounded-xl border border-border dark:border-border-dark bg-background dark:bg-background-dark px-4 py-3 text-foreground dark:text-foreground-dark min-h-[80px]"
+                                    className="rounded-lg px-4 py-3 min-h-[96px]"
+                                    style={{
+                                        backgroundColor: isDark ? '#374151' : '#f1f5f9',
+                                        color: isDark ? '#f1f5f9' : '#1e293b',
+                                        borderWidth: 1,
+                                        borderColor: isDark ? '#4b5563' : '#e2e8f0',
+                                    }}
                                     textAlignVertical="top"
                                 />
                             </View>
@@ -797,14 +810,19 @@ export default function InvoicesTab() {
                             <Pressable
                                 onPress={() => setRefundingInvoiceId(null)}
                                 disabled={isSubmittingRefund}
-                                className="flex-1 rounded-xl border border-border dark:border-border-dark bg-background dark:bg-background-dark p-3 items-center active:opacity-70"
+                                className="flex-1 rounded-lg p-3 items-center active:opacity-70"
+                                style={{
+                                    borderWidth: 1,
+                                    borderColor: isDark ? '#4b5563' : '#e2e8f0',
+                                    backgroundColor: isDark ? '#374151' : '#f8fafc',
+                                }}
                             >
-                                <Text className="text-foreground dark:text-foreground-dark font-semibold">Cancel</Text>
+                                <Text className={`font-semibold ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>Cancel</Text>
                             </Pressable>
                             <Pressable
                                 onPress={handleRefund}
                                 disabled={isSubmittingRefund}
-                                className={`flex-1 rounded-xl p-3 items-center ${isSubmittingRefund ? 'bg-orange-500/60' : 'bg-orange-500 active:opacity-80'}`}
+                                className={`flex-1 rounded-lg p-3 items-center ${isSubmittingRefund ? 'bg-orange-500/60' : 'bg-orange-500'}`}
                             >
                                 {isSubmittingRefund ? (
                                     <ActivityIndicator size="small" color="#ffffff"/>

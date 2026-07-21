@@ -12,14 +12,17 @@
 
 import express, {Request, Response} from 'express';
 import cors from 'cors';
+import dotenv from 'dotenv';
 import PDFDocument from 'pdfkit';
 import JSZip from 'jszip';
+import Stripe from 'stripe';
+
+dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
 app.use(cors());
-app.use(express.json({limit: '50mb'}));
 
 interface InvoiceItem {
     description: string;
@@ -54,10 +57,29 @@ interface InvoiceGenerationRequest {
     invoiceDate: string;
     dueDate: string;
     format: 'format-a' | 'format-b';
+    paymentLink?: string;
 }
 
 interface BulkInvoiceRequest {
     invoices: InvoiceGenerationRequest[];
+}
+
+interface CreatePaymentLinkRequest {
+    invoiceId: string;
+    amount: number;
+    invoiceNumber: string;
+    clientEmail?: string;
+    description?: string;
+}
+
+interface StripeCheckoutSessionMetadata {
+    invoice_id?: string;
+    invoice_number?: string;
+}
+
+interface InvoiceWebhookRecord {
+    id: string;
+    clerk_id: string;
 }
 
 // Simple in-memory cache for logos
@@ -105,6 +127,210 @@ function formatDate(dateString: string): string {
         day: 'numeric',
     });
 }
+
+function getStripeClient(): Stripe | null {
+    const secretKey = process.env.STRIPE_SECRET_KEY;
+    return secretKey ? new Stripe(secretKey) : null;
+}
+
+function getSupabaseConfig(): { url: string; serviceRoleKey: string } {
+    const url = process.env.SUPABASE_URL;
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!url || !serviceRoleKey) {
+        throw new Error('Supabase service role configuration is missing');
+    }
+
+    return {url, serviceRoleKey};
+}
+
+function getCheckoutMetadata(metadata: Stripe.Metadata | null | undefined): StripeCheckoutSessionMetadata {
+    return {
+        invoice_id: typeof metadata?.invoice_id === 'string' ? metadata.invoice_id : undefined,
+        invoice_number: typeof metadata?.invoice_number === 'string' ? metadata.invoice_number : undefined,
+    };
+}
+
+function getStripeReferenceId(value: string | Stripe.PaymentIntent | null): string | null {
+    if (typeof value === 'string') {
+        return value;
+    }
+
+    if (value && typeof value === 'object' && 'id' in value && typeof value.id === 'string') {
+        return value.id;
+    }
+
+    return null;
+}
+
+async function fetchInvoiceWebhookRecord(invoiceId: string): Promise<InvoiceWebhookRecord> {
+    const {url, serviceRoleKey} = getSupabaseConfig();
+    const response = await fetch(
+        `${url}/rest/v1/invoices?id=eq.${encodeURIComponent(invoiceId)}&select=id,clerk_id`,
+        {
+            headers: {
+                apikey: serviceRoleKey,
+                Authorization: `Bearer ${serviceRoleKey}`,
+            },
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error(`Failed to load invoice ${invoiceId} from Supabase`);
+    }
+
+    const data = await response.json() as InvoiceWebhookRecord[];
+    const invoice = data[0];
+
+    if (!invoice) {
+        throw new Error(`Invoice ${invoiceId} not found`);
+    }
+
+    return invoice;
+}
+
+async function updateInvoicePaymentState(invoiceId: string, paymentStatus: 'succeeded' | 'failed', status?: 'paid'): Promise<void> {
+    const {url, serviceRoleKey} = getSupabaseConfig();
+    const payload: { payment_status: 'succeeded' | 'failed'; status?: 'paid' } = {payment_status: paymentStatus};
+
+    if (status) {
+        payload.status = status;
+    }
+
+    const response = await fetch(
+        `${url}/rest/v1/invoices?id=eq.${encodeURIComponent(invoiceId)}`,
+        {
+            method: 'PATCH',
+            headers: {
+                apikey: serviceRoleKey,
+                Authorization: `Bearer ${serviceRoleKey}`,
+                'Content-Type': 'application/json',
+                Prefer: 'return=minimal',
+            },
+            body: JSON.stringify(payload),
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error(`Failed to update invoice ${invoiceId} payment status`);
+    }
+}
+
+async function insertPaymentRecord(payment: {
+    invoiceId: string;
+    clerkId: string;
+    amount: number;
+    currency: string;
+    status: 'succeeded' | 'failed';
+    stripePaymentIntentId?: string | null;
+    stripePaymentLink?: string | null;
+    paymentMethod?: string | null;
+    paidAt?: string | null;
+}): Promise<void> {
+    const {url, serviceRoleKey} = getSupabaseConfig();
+    const response = await fetch(`${url}/rest/v1/payments`, {
+        method: 'POST',
+        headers: {
+            apikey: serviceRoleKey,
+            Authorization: `Bearer ${serviceRoleKey}`,
+            'Content-Type': 'application/json',
+            Prefer: 'return=minimal',
+        },
+        body: JSON.stringify({
+            invoice_id: payment.invoiceId,
+            clerk_id: payment.clerkId,
+            amount: payment.amount,
+            currency: payment.currency,
+            status: payment.status,
+            stripe_payment_intent_id: payment.stripePaymentIntentId || null,
+            stripe_payment_link: payment.stripePaymentLink || null,
+            payment_method: payment.paymentMethod || null,
+            paid_at: payment.paidAt || null,
+        }),
+    });
+
+    if (!response.ok) {
+        throw new Error(`Failed to insert payment record for invoice ${payment.invoiceId}`);
+    }
+}
+
+app.post('/api/stripe/webhook', express.raw({type: 'application/json'}), async (req: Request, res: Response): Promise<void> => {
+    const stripe = getStripeClient();
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+    if (!stripe || !webhookSecret) {
+        if (!webhookSecret) {
+            console.warn('Stripe webhook secret is not configured.');
+        }
+
+        res.status(503).json({error: 'Stripe webhook is not configured'});
+        return;
+    }
+
+    const signature = req.headers['stripe-signature'];
+
+    if (typeof signature !== 'string') {
+        res.status(400).json({error: 'Missing Stripe signature'});
+        return;
+    }
+
+    let event: Stripe.Event;
+
+    try {
+        event = stripe.webhooks.constructEvent(req.body, signature, webhookSecret);
+    } catch (error) {
+        console.error('Stripe webhook verification failed:', error);
+        res.status(400).json({error: 'Invalid Stripe signature'});
+        return;
+    }
+
+    try {
+        if (event.type === 'checkout.session.completed') {
+            const session = event.data.object as Stripe.Checkout.Session;
+            const metadata = getCheckoutMetadata(session.metadata);
+            const invoiceId = metadata.invoice_id;
+
+            if (!invoiceId) {
+                throw new Error('Stripe checkout session is missing invoice metadata');
+            }
+
+            const invoice = await fetchInvoiceWebhookRecord(invoiceId);
+            await updateInvoicePaymentState(invoiceId, 'succeeded', 'paid');
+            await insertPaymentRecord({
+                invoiceId,
+                clerkId: invoice.clerk_id,
+                amount: (session.amount_total || 0) / 100,
+                currency: session.currency || 'usd',
+                status: 'succeeded',
+                stripePaymentIntentId: getStripeReferenceId(session.payment_intent),
+                stripePaymentLink: session.url || null,
+                paymentMethod: session.payment_method_types?.join(', ') || null,
+                paidAt: new Date().toISOString(),
+            });
+        } else if (event.type === 'checkout.session.expired') {
+            const session = event.data.object as Stripe.Checkout.Session;
+            const metadata = getCheckoutMetadata(session.metadata);
+
+            if (metadata.invoice_id) {
+                await updateInvoicePaymentState(metadata.invoice_id, 'failed');
+            }
+        } else if (event.type === 'payment_intent.payment_failed') {
+            const paymentIntent = event.data.object as Stripe.PaymentIntent;
+            const metadata = getCheckoutMetadata(paymentIntent.metadata);
+
+            if (metadata.invoice_id) {
+                await updateInvoicePaymentState(metadata.invoice_id, 'failed');
+            }
+        }
+
+        res.json({received: true});
+    } catch (error) {
+        console.error('Stripe webhook handling failed:', error);
+        res.status(500).json({error: 'Failed to process Stripe webhook'});
+    }
+});
+
+app.use(express.json({limit: '50mb'}));
 
 // PDF Generation using PDFKit
 async function generateInvoicePDF(options: InvoiceGenerationRequest): Promise<Buffer> {
@@ -261,6 +487,14 @@ function generateClassicInvoice(doc: any, options: InvoiceGenerationRequest, log
 
     // Footer
     doc.fontSize(8).font('Helvetica').fillColor('#999');
+    if (options.paymentLink) {
+        doc.fontSize(9).font('Helvetica').fillColor('#1a56db');
+        doc.text(`Pay online: ${options.paymentLink}`, pageLeft, doc.page.height - 85, {
+            width: pageWidth,
+            align: 'center',
+        });
+        doc.fontSize(8).font('Helvetica').fillColor('#999');
+    }
     doc.text('Thank you for your business!', pageLeft, doc.page.height - 70, {align: 'center'});
     doc.text(`© ${new Date().getFullYear()} ${user.first_name} ${user.last_name}. All rights reserved.`, pageLeft, doc.page.height - 60, {
         align: 'center',
@@ -436,6 +670,14 @@ function generateProfessionalInvoice(doc: any, options: InvoiceGenerationRequest
 
     // Footer
     doc.fontSize(8).font('Helvetica').fillColor('#999');
+    if (options.paymentLink) {
+        doc.fontSize(9).font('Helvetica').fillColor('#1a56db');
+        doc.text(`Pay online: ${options.paymentLink}`, pageLeft, doc.page.height - 85, {
+            width: pageWidth,
+            align: 'center',
+        });
+        doc.fontSize(8).font('Helvetica').fillColor('#999');
+    }
     doc.text('Thank you for your business!', pageLeft, doc.page.height - 70, {align: 'center'});
     doc.text(`© ${new Date().getFullYear()} ${user.first_name} ${user.last_name}. All rights reserved.`, pageLeft, doc.page.height - 60, {
         align: 'center',
@@ -487,6 +729,64 @@ app.post('/api/generate-invoices-zip', async (req: Request, res: Response): Prom
     }
 });
 
+app.post('/api/create-payment-link', async (req: Request, res: Response): Promise<void> => {
+    const stripe = getStripeClient();
+
+    if (!stripe) {
+        res.status(503).json({error: 'Stripe payments are not configured'});
+        return;
+    }
+
+    try {
+        const {invoiceId, amount, invoiceNumber, clientEmail, description}: CreatePaymentLinkRequest = req.body;
+
+        if (!invoiceId || !invoiceNumber || typeof amount !== 'number' || amount <= 0) {
+            res.status(400).json({error: 'invoiceId, invoiceNumber, and a positive amount are required'});
+            return;
+        }
+
+        const appUrl = process.env.APP_URL || 'https://hammerclock.app';
+        const metadata = {
+            invoice_id: invoiceId,
+            invoice_number: invoiceNumber,
+        };
+
+        const session = await stripe.checkout.sessions.create({
+            payment_method_types: ['card'],
+            line_items: [
+                {
+                    price_data: {
+                        currency: 'usd',
+                        unit_amount: Math.round(amount * 100),
+                        product_data: {
+                            name: `Invoice ${invoiceNumber}`,
+                            description: description || `Payment for invoice ${invoiceNumber}`,
+                        },
+                    },
+                    quantity: 1,
+                },
+            ],
+            mode: 'payment',
+            success_url: `${appUrl}/payment-success`,
+            cancel_url: `${appUrl}/payment-cancel`,
+            customer_email: clientEmail,
+            metadata,
+            payment_intent_data: {
+                metadata,
+            },
+        });
+
+        if (!session.url) {
+            throw new Error('Stripe checkout session did not return a URL');
+        }
+
+        res.json({url: session.url, sessionId: session.id});
+    } catch (error) {
+        console.error('Stripe checkout session creation failed:', error);
+        res.status(500).json({error: 'Failed to create payment link'});
+    }
+});
+
 // Health check
 app.get('/health', (req: Request, res: Response) => {
     res.json({status: 'ok', timestamp: new Date().toISOString()});
@@ -497,4 +797,3 @@ app.listen(PORT, () => {
     console.log(`📄 Generate single PDF: POST http://localhost:${PORT}/api/generate-invoice-pdf`);
     console.log(`📦 Generate bulk ZIP: POST http://localhost:${PORT}/api/generate-invoices-zip`);
 });
-

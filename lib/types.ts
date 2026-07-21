@@ -34,8 +34,12 @@ export type Invoice = Database['public']['Tables']['invoices']['Row'];
 export type InvoiceInsert = Database['public']['Tables']['invoices']['Insert'];
 export type InvoiceUpdate = Database['public']['Tables']['invoices']['Update'];
 
+// Payments
+export type Payment = Database['public']['Tables']['payments']['Row'];
+export type PaymentInsert = Database['public']['Tables']['payments']['Insert'];
+export type PaymentUpdate = Database['public']['Tables']['payments']['Update'];
+
 // User
 export type User = Database['public']['Tables']['user']['Row'];
 export type UserInsert = Database['public']['Tables']['user']['Insert'];
 export type UserUpdate = Database['public']['Tables']['user']['Update'];
-

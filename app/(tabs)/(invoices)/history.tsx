@@ -11,7 +11,7 @@
  */
 
 import React, {useEffect, useMemo, useState} from 'react';
-import {ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
+import {ActivityIndicator, Linking, Modal, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
 import {Calendar} from 'react-native-calendars';
@@ -25,6 +25,9 @@ import {formatDateDisplay} from '@/lib/dateUtils';
 import {Client} from '@/lib/types';
 
 type InvoiceStatusFilter = 'all' | 'sent' | 'paid' | 'overdue';
+type PaymentStatus = 'unpaid' | 'pending' | 'succeeded' | 'failed';
+
+const PDF_API_BASE_URL = process.env.EXPO_PUBLIC_PDF_API_URL || 'http://localhost:3001';
 
 const STATUS_OPTIONS: Array<{label: string; value: InvoiceStatusFilter}> = [
     {label: 'All Statuses', value: 'all'},
@@ -122,6 +125,32 @@ function getStatusTextClasses(status: string): string {
     }
 }
 
+function getPaymentStatusBadgeClasses(status: PaymentStatus): string {
+    switch (status) {
+        case 'succeeded':
+            return 'bg-emerald-500/15 border-emerald-500/30';
+        case 'failed':
+            return 'bg-red-500/15 border-red-500/30';
+        case 'pending':
+            return 'bg-amber-500/15 border-amber-500/30';
+        default:
+            return 'bg-slate-500/15 border-slate-500/30';
+    }
+}
+
+function getPaymentStatusTextClasses(status: PaymentStatus): string {
+    switch (status) {
+        case 'succeeded':
+            return 'text-emerald-600 dark:text-emerald-400';
+        case 'failed':
+            return 'text-red-600 dark:text-red-400';
+        case 'pending':
+            return 'text-amber-600 dark:text-amber-400';
+        default:
+            return 'text-slate-600 dark:text-slate-400';
+    }
+}
+
 function getInvoicePayload(invoice: InvoiceHistoryRecord): InvoiceGenerationOptions | null {
     const {payload} = invoice;
 
@@ -160,6 +189,7 @@ export default function InvoicesTab() {
         error,
         isReady: invoiceHistoryReady,
         fetchInvoices,
+        updatePaymentLink,
     } = useInvoiceHistory();
 
     const [selectedClientId, setSelectedClientId] = useState('');
@@ -172,6 +202,7 @@ export default function InvoicesTab() {
     const [showStartDatePicker, setShowStartDatePicker] = useState(false);
     const [showEndDatePicker, setShowEndDatePicker] = useState(false);
     const [redownloadingInvoiceId, setRedownloadingInvoiceId] = useState<string | null>(null);
+    const [generatingPaymentLinkId, setGeneratingPaymentLinkId] = useState<string | null>(null);
 
     useEffect(() => {
         if (!invoiceHistoryReady) {
@@ -210,6 +241,15 @@ export default function InvoicesTab() {
         setEndDate('');
     };
 
+    const refreshInvoices = async () => {
+        await fetchInvoices({
+            clientId: selectedClientId || undefined,
+            startDate: startDate || undefined,
+            endDate: endDate || undefined,
+            status: selectedStatus === 'all' ? undefined : selectedStatus,
+        });
+    };
+
     const handleRedownload = async (invoice: InvoiceHistoryRecord) => {
         const payload = getInvoicePayload(invoice);
 
@@ -227,6 +267,48 @@ export default function InvoicesTab() {
             showSnackbar(`Failed to re-download invoice: ${getErrorMessage(error)}`, 'error');
         } finally {
             setRedownloadingInvoiceId(null);
+        }
+    };
+
+    const handleGeneratePaymentLink = async (invoice: InvoiceHistoryRecord) => {
+        try {
+            setGeneratingPaymentLinkId(invoice.id);
+
+            const response = await fetch(`${PDF_API_BASE_URL}/api/create-payment-link`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    invoiceId: invoice.id,
+                    amount: invoice.total,
+                    invoiceNumber: invoice.invoice_number,
+                    clientEmail: invoice.client?.email || undefined,
+                    description: `Payment for invoice ${invoice.invoice_number}`,
+                }),
+            });
+
+            const result = await response.json() as { error?: string; url?: string };
+
+            if (!response.ok || !result.url) {
+                throw new Error(result.error || 'Unable to generate payment link');
+            }
+
+            await updatePaymentLink(invoice.id, result.url);
+            await refreshInvoices();
+            showSnackbar('Payment link generated successfully', 'success');
+        } catch (error: unknown) {
+            showSnackbar(`Failed to generate payment link: ${getErrorMessage(error)}`, 'error');
+        } finally {
+            setGeneratingPaymentLinkId(null);
+        }
+    };
+
+    const handleOpenPaymentLink = async (url: string) => {
+        try {
+            await Linking.openURL(url);
+        } catch (error: unknown) {
+            showSnackbar(`Failed to open payment link: ${getErrorMessage(error)}`, 'error');
         }
     };
 
@@ -440,10 +522,19 @@ export default function InvoicesTab() {
                                                     {clientName}
                                                 </Text>
                                             </View>
-                                            <View className={`px-3 py-1 rounded-full border ${getStatusBadgeClasses(invoice.status)}`}>
-                                                <Text className={`text-xs font-semibold uppercase ${getStatusTextClasses(invoice.status)}`}>
-                                                    {invoice.status}
-                                                </Text>
+                                            <View className="items-end gap-2">
+                                                <View className={`px-3 py-1 rounded-full border ${getStatusBadgeClasses(invoice.status)}`}>
+                                                    <Text className={`text-xs font-semibold uppercase ${getStatusTextClasses(invoice.status)}`}>
+                                                        {invoice.status}
+                                                    </Text>
+                                                </View>
+                                                {invoice.payment_status && invoice.payment_status !== 'unpaid' ? (
+                                                    <View className={`px-3 py-1 rounded-full border ${getPaymentStatusBadgeClasses(invoice.payment_status as PaymentStatus)}`}>
+                                                        <Text className={`text-xs font-semibold uppercase ${getPaymentStatusTextClasses(invoice.payment_status as PaymentStatus)}`}>
+                                                            {invoice.payment_status}
+                                                        </Text>
+                                                    </View>
+                                                ) : null}
                                             </View>
                                         </View>
 
@@ -468,15 +559,38 @@ export default function InvoicesTab() {
                                             </View>
                                         </View>
 
-                                        <Pressable
-                                            onPress={() => handleRedownload(invoice)}
-                                            disabled={!invoicePayload || redownloadingInvoiceId === invoice.id}
-                                            className={`rounded-lg px-4 py-3 items-center ${!invoicePayload || redownloadingInvoiceId === invoice.id ? 'bg-muted dark:bg-muted-dark opacity-60' : 'bg-primary'}`}
-                                        >
-                                            <Text className="text-white font-semibold">
-                                                {redownloadingInvoiceId === invoice.id ? 'Re-downloading...' : 'Re-download'}
-                                            </Text>
-                                        </Pressable>
+                                        <View className="flex-row flex-wrap gap-3">
+                                            <Pressable
+                                                onPress={() => handleRedownload(invoice)}
+                                                disabled={!invoicePayload || redownloadingInvoiceId === invoice.id}
+                                                className={`flex-1 min-w-[140px] rounded-lg px-4 py-3 items-center ${!invoicePayload || redownloadingInvoiceId === invoice.id ? 'bg-muted dark:bg-muted-dark opacity-60' : 'bg-primary'}`}
+                                            >
+                                                <Text className="text-white font-semibold">
+                                                    {redownloadingInvoiceId === invoice.id ? 'Re-downloading...' : 'Re-download'}
+                                                </Text>
+                                            </Pressable>
+
+                                            {invoice.stripe_payment_link ? (
+                                                <Pressable
+                                                    onPress={() => handleOpenPaymentLink(invoice.stripe_payment_link!)}
+                                                    className="rounded-lg px-4 py-3 items-center bg-emerald-600"
+                                                >
+                                                    <Text className="text-white font-semibold">Pay Now</Text>
+                                                </Pressable>
+                                            ) : (
+                                                <Pressable
+                                                    onPress={() => handleGeneratePaymentLink(invoice)}
+                                                    disabled={generatingPaymentLinkId === invoice.id}
+                                                    className={`rounded-lg px-4 py-3 items-center ${generatingPaymentLinkId === invoice.id ? 'bg-muted dark:bg-muted-dark opacity-60' : 'bg-emerald-600'}`}
+                                                >
+                                                    {generatingPaymentLinkId === invoice.id ? (
+                                                        <ActivityIndicator size="small" color="#ffffff"/>
+                                                    ) : (
+                                                        <Text className="text-white font-semibold">Generate Payment Link</Text>
+                                                    )}
+                                                </Pressable>
+                                            )}
+                                        </View>
                                     </View>
                                 );
                             })

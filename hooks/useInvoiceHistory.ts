@@ -39,6 +39,7 @@ interface UseInvoiceHistoryReturn {
     fetchInvoices: (filters?: InvoiceHistoryFilters) => Promise<void>;
     saveInvoice: (data: InvoiceInsert) => Promise<Invoice | null>;
     deleteInvoice: (id: string) => Promise<void>;
+    updatePaymentLink: (invoiceId: string, stripePaymentLink: string) => Promise<void>;
 }
 
 function getErrorMessage(error: unknown): string {
@@ -152,6 +153,30 @@ export function useInvoiceHistory(): UseInvoiceHistoryReturn {
         }
     }, []);
 
+    const updatePaymentLink = useCallback(async (invoiceId: string, stripePaymentLink: string) => {
+        try {
+            setError(null);
+
+            const {error: updateError} = await supabaseRef.current
+                .from('invoices')
+                .update({stripe_payment_link: stripePaymentLink})
+                .eq('id', invoiceId);
+
+            if (updateError) {
+                throw updateError;
+            }
+
+            setInvoices((currentInvoices) => currentInvoices.map((invoice) => (
+                invoice.id === invoiceId
+                    ? {...invoice, stripe_payment_link: stripePaymentLink}
+                    : invoice
+            )));
+        } catch (err: unknown) {
+            setError(getErrorMessage(err));
+            throw err;
+        }
+    }, []);
+
     return {
         invoices,
         loading,
@@ -160,5 +185,6 @@ export function useInvoiceHistory(): UseInvoiceHistoryReturn {
         fetchInvoices,
         saveInvoice,
         deleteInvoice,
+        updatePaymentLink,
     };
 }

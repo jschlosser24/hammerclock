@@ -75,6 +75,12 @@ interface CreatePaymentLinkRequest {
     description?: string;
 }
 
+interface RefundRequest {
+    invoiceId: string;
+    amount: number;
+    reason?: string;
+}
+
 interface StripeCheckoutSessionMetadata {
     invoice_id?: string;
     invoice_number?: string;
@@ -214,9 +220,13 @@ async function fetchInvoiceWebhookRecord(invoiceId: string): Promise<InvoiceWebh
     return invoice;
 }
 
-async function updateInvoicePaymentState(invoiceId: string, paymentStatus: 'succeeded' | 'failed', status?: 'paid'): Promise<void> {
+async function updateInvoicePaymentState(
+    invoiceId: string,
+    paymentStatus: 'succeeded' | 'failed' | 'refunded',
+    status?: 'paid'
+): Promise<void> {
     const {url, serviceRoleKey} = getSupabaseConfig();
-    const payload: { payment_status: 'succeeded' | 'failed'; status?: 'paid' } = {payment_status: paymentStatus};
+    const payload: { payment_status: 'succeeded' | 'failed' | 'refunded'; status?: 'paid' } = {payment_status: paymentStatus};
 
     if (status) {
         payload.status = status;
@@ -367,6 +377,53 @@ async function insertPaymentRecord(payment: {
 
     if (!response.ok) {
         throw new Error(`Failed to insert payment record for invoice ${payment.invoiceId}`);
+    }
+}
+
+async function fetchPaymentIntentIdForInvoice(invoiceId: string): Promise<string | null> {
+    const {url, serviceRoleKey} = getSupabaseConfig();
+    const response = await fetch(
+        `${url}/rest/v1/payments?invoice_id=eq.${encodeURIComponent(invoiceId)}&status=eq.succeeded&select=stripe_payment_intent_id&order=created_at.desc&limit=1`,
+        {
+            headers: {
+                apikey: serviceRoleKey,
+                Authorization: `Bearer ${serviceRoleKey}`,
+            },
+        }
+    );
+    if (!response.ok) return null;
+    const data = await response.json() as Array<{ stripe_payment_intent_id: string | null }>;
+    return data[0]?.stripe_payment_intent_id ?? null;
+}
+
+async function insertRefundRecord(refund: {
+    invoiceId: string;
+    clerkId: string;
+    amount: number;
+    currency: string;
+    stripeRefundId: string;
+    reason?: string | null;
+}): Promise<void> {
+    const {url, serviceRoleKey} = getSupabaseConfig();
+    const response = await fetch(`${url}/rest/v1/refunds`, {
+        method: 'POST',
+        headers: {
+            apikey: serviceRoleKey,
+            Authorization: `Bearer ${serviceRoleKey}`,
+            'Content-Type': 'application/json',
+            Prefer: 'return=minimal',
+        },
+        body: JSON.stringify({
+            invoice_id: refund.invoiceId,
+            clerk_id: refund.clerkId,
+            amount: refund.amount,
+            currency: refund.currency,
+            stripe_refund_id: refund.stripeRefundId,
+            reason: refund.reason || null,
+        }),
+    });
+    if (!response.ok) {
+        console.error('Failed to insert refund record');
     }
 }
 
@@ -1001,6 +1058,78 @@ app.get('/api/invoice/:invoiceId/public', async (req: Request, res: Response): P
     } catch (error) {
         console.error('Public invoice lookup failed:', error);
         res.status(500).json({error: 'Failed to load invoice'});
+    }
+});
+
+app.post('/api/refund', async (req: Request, res: Response): Promise<void> => {
+    const stripe = getStripeClient();
+    if (!stripe) {
+        res.status(503).json({error: 'Stripe payments are not configured'});
+        return;
+    }
+    if (!hasSupabaseConfig()) {
+        res.status(503).json({error: 'Supabase service role configuration is missing'});
+        return;
+    }
+
+    try {
+        const {invoiceId, amount, reason}: RefundRequest = req.body;
+
+        if (!invoiceId || typeof amount !== 'number' || amount <= 0) {
+            res.status(400).json({error: 'invoiceId and a positive amount are required'});
+            return;
+        }
+
+        const paymentIntentId = await fetchPaymentIntentIdForInvoice(invoiceId);
+        if (!paymentIntentId) {
+            res.status(404).json({error: 'No succeeded payment found for this invoice'});
+            return;
+        }
+
+        const invoice = await fetchInvoiceWebhookRecord(invoiceId);
+
+        const normalizedStripeReason = reason === 'duplicate' || reason === 'fraudulent' || reason === 'requested_by_customer'
+            ? reason
+            : undefined;
+
+        const refund = await stripe.refunds.create({
+            payment_intent: paymentIntentId,
+            amount: Math.round(amount * 100),
+            ...(normalizedStripeReason ? {reason: normalizedStripeReason} : {}),
+        });
+
+        await insertRefundRecord({
+            invoiceId,
+            clerkId: invoice.clerk_id,
+            amount,
+            currency: refund.currency,
+            stripeRefundId: refund.id,
+            reason: reason || null,
+        });
+
+        const {url, serviceRoleKey} = getSupabaseConfig();
+        const invResponse = await fetch(
+            `${url}/rest/v1/invoices?id=eq.${encodeURIComponent(invoiceId)}&select=total`,
+            {headers: {apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}`}}
+        );
+        let invoiceTotal: number | null = null;
+        if (invResponse.ok) {
+            const invData = await invResponse.json() as Array<{total: number}>;
+            invoiceTotal = invData[0]?.total ?? null;
+        }
+
+        const isFullRefund = invoiceTotal !== null && Math.round(amount * 100) >= Math.round(invoiceTotal * 100);
+        await updateInvoicePaymentState(invoiceId, isFullRefund ? 'refunded' : 'succeeded');
+
+        res.json({
+            refundId: refund.id,
+            amount,
+            currency: refund.currency,
+            isFullRefund,
+        });
+    } catch (error) {
+        console.error('Refund failed:', error);
+        res.status(500).json({error: 'Failed to process refund'});
     }
 });
 

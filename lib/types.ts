@@ -39,6 +39,10 @@ export type Payment = Database['public']['Tables']['payments']['Row'];
 export type PaymentInsert = Database['public']['Tables']['payments']['Insert'];
 export type PaymentUpdate = Database['public']['Tables']['payments']['Update'];
 
+// Refunds
+export type Refund = Database['public']['Tables']['refunds']['Row'];
+export type RefundInsert = Database['public']['Tables']['refunds']['Insert'];
+
 // User
 export type User = Database['public']['Tables']['user']['Row'];
 export type UserInsert = Database['public']['Tables']['user']['Insert'];

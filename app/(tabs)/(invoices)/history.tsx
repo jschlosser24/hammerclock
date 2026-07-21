@@ -11,7 +11,7 @@
  */
 
 import React, {useEffect, useMemo, useState} from 'react';
-import {ActivityIndicator, Linking, Modal, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
+import {ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
 import {Calendar} from 'react-native-calendars';
@@ -25,7 +25,7 @@ import {formatDateDisplay} from '@/lib/dateUtils';
 import {Client} from '@/lib/types';
 
 type InvoiceStatusFilter = 'all' | 'sent' | 'paid' | 'overdue';
-type PaymentStatus = 'unpaid' | 'pending' | 'succeeded' | 'failed';
+type PaymentStatus = 'unpaid' | 'pending' | 'succeeded' | 'failed' | 'refunded';
 
 const PDF_API_BASE_URL = process.env.EXPO_PUBLIC_PDF_API_URL || 'http://localhost:3001';
 
@@ -133,6 +133,8 @@ function getPaymentStatusBadgeClasses(status: PaymentStatus): string {
             return 'bg-red-500/15 border-red-500/30';
         case 'pending':
             return 'bg-amber-500/15 border-amber-500/30';
+        case 'refunded':
+            return 'bg-slate-500/15 border-slate-500/30';
         default:
             return 'bg-slate-500/15 border-slate-500/30';
     }
@@ -146,6 +148,8 @@ function getPaymentStatusTextClasses(status: PaymentStatus): string {
             return 'text-red-600 dark:text-red-400';
         case 'pending':
             return 'text-amber-600 dark:text-amber-400';
+        case 'refunded':
+            return 'text-slate-600 dark:text-slate-400';
         default:
             return 'text-slate-600 dark:text-slate-400';
     }
@@ -189,7 +193,6 @@ export default function InvoicesTab() {
         error,
         isReady: invoiceHistoryReady,
         fetchInvoices,
-        updatePaymentLink,
     } = useInvoiceHistory();
 
     const [selectedClientId, setSelectedClientId] = useState('');
@@ -202,7 +205,10 @@ export default function InvoicesTab() {
     const [showStartDatePicker, setShowStartDatePicker] = useState(false);
     const [showEndDatePicker, setShowEndDatePicker] = useState(false);
     const [redownloadingInvoiceId, setRedownloadingInvoiceId] = useState<string | null>(null);
-    const [generatingPaymentLinkId, setGeneratingPaymentLinkId] = useState<string | null>(null);
+    const [refundingInvoiceId, setRefundingInvoiceId] = useState<string | null>(null);
+    const [refundAmount, setRefundAmount] = useState('');
+    const [refundReason, setRefundReason] = useState('');
+    const [isSubmittingRefund, setIsSubmittingRefund] = useState(false);
 
     useEffect(() => {
         if (!invoiceHistoryReady) {
@@ -233,6 +239,11 @@ export default function InvoicesTab() {
             return fullName.includes(searchValue);
         });
     }, [clients, clientSearch]);
+
+    const refundingInvoice = useMemo(
+        () => invoices.find((invoice) => invoice.id === refundingInvoiceId) || null,
+        [invoices, refundingInvoiceId]
+    );
 
     const clearFilters = () => {
         setSelectedClientId('');
@@ -270,45 +281,44 @@ export default function InvoicesTab() {
         }
     };
 
-    const handleGeneratePaymentLink = async (invoice: InvoiceHistoryRecord) => {
-        try {
-            setGeneratingPaymentLinkId(invoice.id);
+    const handleRefund = async () => {
+        const invoice = invoices.find((inv) => inv.id === refundingInvoiceId);
+        if (!invoice || !refundAmount) return;
 
-            const response = await fetch(`${PDF_API_BASE_URL}/api/create-payment-link`, {
+        const amount = parseFloat(refundAmount);
+        if (isNaN(amount) || amount <= 0 || amount > invoice.total) {
+            showSnackbar('Enter a valid refund amount (max: ' + invoice.total.toFixed(2) + ')', 'error');
+            return;
+        }
+
+        try {
+            setIsSubmittingRefund(true);
+            const response = await fetch(`${PDF_API_BASE_URL}/api/refund`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
+                headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({
                     invoiceId: invoice.id,
-                    amount: invoice.total,
-                    invoiceNumber: invoice.invoice_number,
-                    clientEmail: invoice.client?.email || undefined,
-                    description: `Payment for invoice ${invoice.invoice_number}`,
+                    amount,
+                    reason: refundReason.trim() || undefined,
                 }),
             });
+            const result = await response.json() as {error?: string; refundId?: string; isFullRefund?: boolean};
+            if (!response.ok) throw new Error(result.error || 'Refund failed');
 
-            const result = await response.json() as { error?: string; url?: string };
-
-            if (!response.ok || !result.url) {
-                throw new Error(result.error || 'Unable to generate payment link');
-            }
-
-            await updatePaymentLink(invoice.id, result.url);
+            showSnackbar(
+                result.isFullRefund
+                    ? 'Full refund issued successfully'
+                    : `Partial refund of $${amount.toFixed(2)} issued`,
+                'success'
+            );
+            setRefundingInvoiceId(null);
+            setRefundAmount('');
+            setRefundReason('');
             await refreshInvoices();
-            showSnackbar('Payment link generated successfully', 'success');
         } catch (error: unknown) {
-            showSnackbar(`Failed to generate payment link: ${getErrorMessage(error)}`, 'error');
+            showSnackbar(`Refund failed: ${getErrorMessage(error)}`, 'error');
         } finally {
-            setGeneratingPaymentLinkId(null);
-        }
-    };
-
-    const handleOpenPaymentLink = async (url: string) => {
-        try {
-            await Linking.openURL(url);
-        } catch (error: unknown) {
-            showSnackbar(`Failed to open payment link: ${getErrorMessage(error)}`, 'error');
+            setIsSubmittingRefund(false);
         }
     };
 
@@ -570,26 +580,18 @@ export default function InvoicesTab() {
                                                 </Text>
                                             </Pressable>
 
-                                            {invoice.stripe_payment_link ? (
+                                            {invoice.payment_status === 'succeeded' ? (
                                                 <Pressable
-                                                    onPress={() => handleOpenPaymentLink(invoice.stripe_payment_link!)}
-                                                    className="rounded-lg px-4 py-3 items-center bg-emerald-600"
+                                                    onPress={() => {
+                                                        setRefundingInvoiceId(invoice.id);
+                                                        setRefundAmount(invoice.total.toFixed(2));
+                                                        setRefundReason('');
+                                                    }}
+                                                    className="rounded-lg px-4 py-3 items-center bg-orange-500"
                                                 >
-                                                    <Text className="text-white font-semibold">Pay Now</Text>
+                                                    <Text className="text-white font-semibold">Refund</Text>
                                                 </Pressable>
-                                            ) : (
-                                                <Pressable
-                                                    onPress={() => handleGeneratePaymentLink(invoice)}
-                                                    disabled={generatingPaymentLinkId === invoice.id}
-                                                    className={`rounded-lg px-4 py-3 items-center ${generatingPaymentLinkId === invoice.id ? 'bg-muted dark:bg-muted-dark opacity-60' : 'bg-emerald-600'}`}
-                                                >
-                                                    {generatingPaymentLinkId === invoice.id ? (
-                                                        <ActivityIndicator size="small" color="#ffffff"/>
-                                                    ) : (
-                                                        <Text className="text-white font-semibold">Generate Payment Link</Text>
-                                                    )}
-                                                </Pressable>
-                                            )}
+                                            ) : null}
                                         </View>
                                     </View>
                                 );
@@ -721,6 +723,97 @@ export default function InvoicesTab() {
                 showEndDatePicker,
                 () => setShowEndDatePicker(false)
             )}
+
+            <Modal
+                visible={Boolean(refundingInvoice)}
+                transparent
+                animationType="fade"
+                onRequestClose={() => {
+                    if (!isSubmittingRefund) {
+                        setRefundingInvoiceId(null);
+                    }
+                }}
+            >
+                <Pressable
+                    onPress={() => {
+                        if (!isSubmittingRefund) {
+                            setRefundingInvoiceId(null);
+                        }
+                    }}
+                    className="flex-1 bg-black/50 items-center justify-center"
+                    style={{backgroundColor: 'rgba(0, 0, 0, 0.5)'}}
+                >
+                    <Pressable
+                        onPress={(event) => event.stopPropagation()}
+                        className={`rounded-lg p-4 m-4 w-80 border ${isDark ? 'bg-gray-800 border-border-dark' : 'bg-white border-border'}`}
+                        style={{backgroundColor: isDark ? '#1f2937' : '#ffffff'}}
+                    >
+                        <Text className={`text-lg font-bold mb-2 ${isDark ? 'text-white' : 'text-foreground'}`}>
+                            Issue Refund
+                        </Text>
+
+                        {refundingInvoice ? (
+                            <Text className="text-sm text-muted dark:text-muted-dark mb-4">
+                                {refundingInvoice.invoice_number} • Max refund ${refundingInvoice.total.toFixed(2)}
+                            </Text>
+                        ) : null}
+
+                        <View className="gap-4">
+                            <View>
+                                <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-2">
+                                    Amount
+                                </Text>
+                                <TextInput
+                                    value={refundAmount}
+                                    onChangeText={setRefundAmount}
+                                    placeholder="0.00"
+                                    placeholderTextColor={isDark ? '#64748b' : '#9ca3af'}
+                                    keyboardType="numeric"
+                                    editable={!isSubmittingRefund}
+                                    className="rounded-lg border border-border dark:border-border-dark bg-background dark:bg-background-dark px-4 py-3 text-foreground dark:text-foreground-dark"
+                                />
+                            </View>
+
+                            <View>
+                                <Text className="text-sm font-semibold text-foreground dark:text-foreground-dark mb-2">
+                                    Reason (optional)
+                                </Text>
+                                <TextInput
+                                    value={refundReason}
+                                    onChangeText={setRefundReason}
+                                    placeholder="Add a note for this refund"
+                                    placeholderTextColor={isDark ? '#64748b' : '#9ca3af'}
+                                    editable={!isSubmittingRefund}
+                                    multiline
+                                    className="rounded-lg border border-border dark:border-border-dark bg-background dark:bg-background-dark px-4 py-3 text-foreground dark:text-foreground-dark min-h-[96px]"
+                                    textAlignVertical="top"
+                                />
+                            </View>
+                        </View>
+
+                        <View className="flex-row gap-3 mt-6">
+                            <Pressable
+                                onPress={() => setRefundingInvoiceId(null)}
+                                disabled={isSubmittingRefund}
+                                className="flex-1 rounded-lg border border-border dark:border-border-dark p-3 items-center"
+                            >
+                                <Text className="text-foreground dark:text-foreground-dark font-semibold">Cancel</Text>
+                            </Pressable>
+                            <Pressable
+                                onPress={handleRefund}
+                                disabled={isSubmittingRefund}
+                                className={`flex-1 rounded-lg p-3 items-center ${isSubmittingRefund ? 'bg-orange-500/60' : 'bg-orange-500'}`}
+                            >
+                                {isSubmittingRefund ? (
+                                    <ActivityIndicator size="small" color="#ffffff"/>
+                                ) : (
+                                    <Text className="text-white font-semibold">Issue Refund</Text>
+                                )}
+                            </Pressable>
+                        </View>
+                    </Pressable>
+                </Pressable>
+            </Modal>
         </SafeAreaView>
     );
 }

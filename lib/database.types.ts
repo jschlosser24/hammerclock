@@ -228,6 +228,47 @@ export type Database = {
                     },
                 ]
             }
+            refunds: {
+                Row: {
+                    id: string
+                    invoice_id: string
+                    clerk_id: string
+                    amount: number
+                    currency: string
+                    stripe_refund_id: string | null
+                    reason: string | null
+                    created_at: string | null
+                }
+                Insert: {
+                    id?: string
+                    invoice_id: string
+                    clerk_id: string
+                    amount: number
+                    currency?: string
+                    stripe_refund_id?: string | null
+                    reason?: string | null
+                    created_at?: string | null
+                }
+                Update: {
+                    id?: string
+                    invoice_id?: string
+                    clerk_id?: string
+                    amount?: number
+                    currency?: string
+                    stripe_refund_id?: string | null
+                    reason?: string | null
+                    created_at?: string | null
+                }
+                Relationships: [
+                    {
+                        foreignKeyName: "fk_refund_invoice"
+                        columns: ["invoice_id"]
+                        isOneToOne: false
+                        referencedRelation: "invoices"
+                        referencedColumns: ["id"]
+                    },
+                ]
+            }
             material_items: {
                 Row: {
                     client_id: string

@@ -450,19 +450,29 @@ app.use(express.json({limit: '50mb'}));
 
 // PDF Generation using PDFKit
 async function generateInvoicePDF(options: InvoiceGenerationRequest): Promise<Buffer> {
-    // Fetch logo image if URL is provided
     let logoBuffer: Buffer | null = null;
     if (options.user.company_logo_url) {
         logoBuffer = await fetchImageAsBuffer(options.user.company_logo_url);
     }
 
+    // Pre-generate QR buffer (used on the payment page)
+    const paymentUrl = options.customerPortalUrl || options.paymentLink;
+    let qrBuffer: Buffer | null = null;
+    if (paymentUrl && options.includeQrCode !== false) {
+        try {
+            qrBuffer = await QRCode.toBuffer(paymentUrl, {
+                width: 160,
+                margin: 2,
+                color: {dark: '#000000', light: '#ffffff'},
+            });
+        } catch (err) {
+            console.warn('Could not generate QR code:', err);
+        }
+    }
+
     return new Promise((resolve, reject) => {
         const buffers: Buffer[] = [];
-        const doc = new PDFDocument({
-            size: 'letter',
-            margin: 36,
-        });
-
+        const doc = new PDFDocument({size: 'letter', margin: 36});
         doc.on('data', (chunk: Buffer) => buffers.push(chunk));
         doc.on('end', () => resolve(Buffer.concat(buffers)));
         doc.on('error', reject);
@@ -470,9 +480,15 @@ async function generateInvoicePDF(options: InvoiceGenerationRequest): Promise<Bu
         void (async () => {
             try {
                 if (options.format === 'format-a') {
-                    await generateClassicInvoice(doc, options, logoBuffer);
+                    generateClassicInvoice(doc, options, logoBuffer);
                 } else {
-                    await generateProfessionalInvoice(doc, options, logoBuffer);
+                    generateProfessionalInvoice(doc, options, logoBuffer);
+                }
+
+                // Payment page: always a separate page after invoice content
+                if (paymentUrl) {
+                    doc.addPage();
+                    renderPaymentPage(doc, options, paymentUrl, qrBuffer);
                 }
 
                 doc.end();
@@ -483,349 +499,365 @@ async function generateInvoicePDF(options: InvoiceGenerationRequest): Promise<Bu
     });
 }
 
-async function renderInvoiceFooter(doc: any, options: InvoiceGenerationRequest, user: InvoiceGenerationRequest['user'], pageLeft: number, pageWidth: number): Promise<void> {
-    const paymentUrl = options.customerPortalUrl || options.paymentLink;
-    const shouldRenderQrCode = Boolean(options.customerPortalUrl && options.includeQrCode !== false);
-    const footerTextWidth = shouldRenderQrCode ? pageWidth - 110 : pageWidth;
-    const footerAlignment = shouldRenderQrCode ? 'left' : 'center';
-
+function renderContentPageFooter(doc: PDFKit.PDFDocument, user: InvoiceGenerationRequest['user']): void {
+    const pageLeft = 50;
+    const pageWidth = 500;
     doc.fontSize(8).font('Helvetica').fillColor('#999');
+    doc.text('Thank you for your business!', pageLeft, doc.page.height - 55, {width: pageWidth, align: 'center'});
+    doc.text(
+        `© ${new Date().getFullYear()} ${user.first_name} ${user.last_name}. All rights reserved.`,
+        pageLeft,
+        doc.page.height - 43,
+        {width: pageWidth, align: 'center'}
+    );
+}
 
-    if (paymentUrl) {
-        doc.fontSize(9).font('Helvetica').fillColor('#1a56db');
-        doc.text(`Pay online: ${paymentUrl}`, pageLeft, doc.page.height - 85, {
-            width: footerTextWidth,
-            align: footerAlignment,
-        });
+function renderPaymentPage(
+    doc: PDFKit.PDFDocument,
+    options: InvoiceGenerationRequest,
+    paymentUrl: string,
+    qrBuffer: Buffer | null
+): void {
+    const pageLeft = 50;
+    const pageWidth = 500;
+    const pageCenter = doc.page.width / 2;
+
+    // Green header bar
+    doc.rect(0, 0, doc.page.width, 60).fill('#10b981');
+    doc.fontSize(20).font('Helvetica-Bold').fillColor('#ffffff');
+    doc.text('PAY YOUR INVOICE', pageLeft, 18, {width: pageWidth, align: 'center'});
+
+    // Invoice summary
+    doc.fontSize(12).font('Helvetica').fillColor('#1a1a1a');
+    doc.text(`Invoice #${options.invoiceNumber}`, pageLeft, 85, {width: pageWidth, align: 'center'});
+
+    doc.fontSize(22).font('Helvetica-Bold').fillColor('#1a1a1a');
+    doc.text(formatCurrency(options.total), pageLeft, 108, {width: pageWidth, align: 'center'});
+
+    doc.fontSize(11).font('Helvetica').fillColor('#555555');
+    doc.text(`Due: ${formatDate(options.dueDate)}`, pageLeft, 138, {width: pageWidth, align: 'center'});
+
+    // Divider
+    doc.moveTo(pageLeft + 80, 162).lineTo(pageLeft + pageWidth - 80, 162).strokeColor('#e2e8f0').stroke();
+
+    if (qrBuffer) {
+        const qrSize = 160;
+        const qrX = Math.round(pageCenter - qrSize / 2);
+        const qrY = 185;
+
+        // White card behind QR
+        doc.roundedRect(qrX - 16, qrY - 16, qrSize + 32, qrSize + 56, 8).fill('#f8fafc');
+        doc.image(qrBuffer, qrX, qrY, {width: qrSize});
+
+        doc.fontSize(11).font('Helvetica-Bold').fillColor('#374151');
+        doc.text('Scan to pay online', pageLeft, qrY + qrSize + 8, {width: pageWidth, align: 'center'});
     }
 
-    if (shouldRenderQrCode && options.customerPortalUrl) {
-        const qrBuffer = await QRCode.toBuffer(options.customerPortalUrl, {
-            width: 80,
-            margin: 1,
-            color: {
-                dark: '#000000',
-                light: '#ffffff',
-            },
-        });
-        const qrX = doc.page.width - 36 - 80;
-        const qrY = doc.page.height - 120;
-        doc.image(qrBuffer, qrX, qrY, {width: 80});
-        doc.fontSize(8).font('Helvetica').fillColor('#999');
-        doc.text('Scan to pay', qrX, doc.page.height - 35, {
-            width: 80,
-            align: 'center',
-        });
-    }
+    // URL text — always shown
+    doc.fontSize(9).font('Helvetica').fillColor('#1d4ed8');
+    const urlY = qrBuffer ? 430 : 220;
+    doc.text(paymentUrl, pageLeft, urlY, {width: pageWidth, align: 'center'});
 
-    doc.fontSize(8).font('Helvetica').fillColor('#999');
-    doc.text('Thank you for your business!', pageLeft, doc.page.height - 70, {
-        width: footerTextWidth,
-        align: footerAlignment,
-    });
-    doc.text(`© ${new Date().getFullYear()} ${user.first_name} ${user.last_name}. All rights reserved.`, pageLeft, doc.page.height - 60, {
-        width: footerTextWidth,
-        align: footerAlignment,
-    });
+    // Instructions
+    doc.fontSize(9).font('Helvetica').fillColor('#9ca3af');
+    doc.text(
+        'Questions about this invoice? Contact the business that sent it.',
+        pageLeft,
+        urlY + 22,
+        {width: pageWidth, align: 'center'}
+    );
+
+    // Footer
+    doc.fontSize(8).font('Helvetica').fillColor('#d1d5db');
+    doc.text(`Powered by Hammer & Clock`, pageLeft, doc.page.height - 50, {width: pageWidth, align: 'center'});
 }
 
 // Classic Invoice Format (format-a)
-async function generateClassicInvoice(doc: any, options: InvoiceGenerationRequest, logoBuffer: Buffer | null): Promise<void> {
-    const {client, user, items, total, invoiceNumber, invoiceDate, dueDate} = options;
+function generateClassicInvoice(doc: PDFKit.PDFDocument, options: InvoiceGenerationRequest, logoBuffer: Buffer | null): void {
+    const {client, user, items, invoiceNumber, invoiceDate, dueDate} = options;
+    const pageLeft = 50;
+    const pageRight = 550;
+    const pageWidth = 500;
+    const rowHeight = 25;
+    // Stop adding rows when we're this close to the bottom (leaves room for totals)
+    const safeRowBottom = doc.page.height - 160;
+    // Stop totals when this close (leaves room for footer text)
+    const safeTotalsBottom = doc.page.height - 90;
 
-    // Header with logo and company name side by side
-    let logoBottomY = 50;
+    // ── Header ────────────────────────────────────────────────────────────────
     if (logoBuffer) {
         try {
             doc.image(logoBuffer, 50, 50, {width: 100});
-            logoBottomY = 160;
         } catch (err) {
             console.warn('Could not render logo:', err);
         }
     }
-
-    // Company name positioned to the right of logo
-    doc.fontSize(18).font('Helvetica-Bold').text(`${user.first_name} ${user.last_name}`, 160, 60);
-
-    // Invoice title and details on the right
-    const pageRight = 550;
-    const pageLeft = 50;
-    const pageWidth = 500;
+    doc.fontSize(18).font('Helvetica-Bold').fillColor('black').text(`${user.first_name} ${user.last_name}`, 160, 60);
     doc.fontSize(24).font('Helvetica-Bold').text('INVOICE', pageLeft, 60, {width: pageWidth, align: 'right'});
-
-    // Invoice details - all right aligned on same column (single spaced)
-    doc.fontSize(10).font('Helvetica');
+    doc.fontSize(10).font('Helvetica').fillColor('black');
     doc.text(`Invoice #: ${invoiceNumber}`, pageLeft, 100, {width: pageWidth, align: 'right'});
     doc.text(`Date: ${formatDate(invoiceDate)}`, pageLeft, 112, {width: pageWidth, align: 'right'});
     doc.text(`Due: ${formatDate(dueDate)}`, pageLeft, 124, {width: pageWidth, align: 'right'});
-
-    // Divider line
     doc.moveTo(pageLeft, 160).lineTo(pageRight, 160).stroke();
 
-    // Bill To section - LEFT SIDE with name and address
+    // ── Bill To ───────────────────────────────────────────────────────────────
     const billToY = 180;
-    const leftColumnX = pageLeft;
     const rightColumnX = pageLeft + pageWidth / 2 + 30;
-
-    doc.fontSize(10).font('Helvetica-Bold').fillColor('black');
-    doc.text('BILL TO:', leftColumnX, billToY);
-
+    doc.fontSize(10).font('Helvetica-Bold').fillColor('black').text('BILL TO:', pageLeft, billToY);
     doc.fontSize(10).font('Helvetica').fillColor('black');
-    doc.text(`${client.first_name} ${client.last_name}`, leftColumnX, billToY + 18, {width: pageWidth / 2 - 30});
-    if (client.first_street) doc.text(client.first_street, leftColumnX, billToY + 30, {width: pageWidth / 2 - 30});
-    if (client.second_street) doc.text(client.second_street, leftColumnX, billToY + 42, {width: pageWidth / 2 - 30});
+    doc.text(`${client.first_name} ${client.last_name}`, pageLeft, billToY + 18, {width: pageWidth / 2 - 30});
+    if (client.first_street) doc.text(client.first_street, pageLeft, billToY + 30, {width: pageWidth / 2 - 30});
+    if (client.second_street) doc.text(client.second_street, pageLeft, billToY + 42, {width: pageWidth / 2 - 30});
     if (client.city || client.state || client.zip) {
         const location = `${client.city || ''}${client.state ? ', ' + client.state : ''}${client.zip ? ' ' + client.zip : ''}`;
-        doc.text(location, leftColumnX, billToY + (client.second_street ? 54 : 42), {width: pageWidth / 2 - 30});
+        doc.text(location, pageLeft, billToY + (client.second_street ? 54 : 42), {width: pageWidth / 2 - 30});
     }
-
-    // Contact info - RIGHT SIDE (email and phone)
-    doc.fontSize(10).font('Helvetica-Bold');
-    doc.text('CONTACT:', rightColumnX, billToY);
-
+    doc.fontSize(10).font('Helvetica-Bold').text('CONTACT:', rightColumnX, billToY);
     doc.fontSize(10).font('Helvetica');
     if (client.email) doc.text(client.email, rightColumnX, billToY + 18, {width: pageWidth / 2 - 30});
     if (client.phone) doc.text(client.phone, rightColumnX, billToY + 33, {width: pageWidth / 2 - 30});
 
-    // Items table
+    // ── Items table ───────────────────────────────────────────────────────────
     const tableTop = 270;
     const tableLeft = pageLeft;
     const tableWidth = pageWidth;
-    const rowHeight = 25;
 
-    // Table header with background - text color black
-    doc.rect(tableLeft, tableTop, tableWidth, rowHeight).fill('#10b981');
-    doc.fontSize(10).font('Helvetica-Bold').fillColor('black');
-    doc.text('Description', tableLeft + 10, tableTop + 7, {width: tableWidth - 120});
-    doc.text('Amount', tableLeft, tableTop + 7, {width: tableWidth, align: 'right'});
+    const drawClassicTableHeader = (y: number): void => {
+        doc.rect(tableLeft, y, tableWidth, rowHeight).fill('#10b981');
+        doc.fontSize(10).font('Helvetica-Bold').fillColor('black');
+        doc.text('Description', tableLeft + 10, y + 7, {width: tableWidth - 120});
+        doc.text('Amount', tableLeft, y + 7, {width: tableWidth, align: 'right'});
+    };
 
-    // Table rows
-    doc.fillColor('black').font('Helvetica').fontSize(10);
+    drawClassicTableHeader(tableTop);
 
     const workItems = items.filter((item) => item.type === 'work');
     const materialItems = items.filter((item) => item.type === 'material');
     const allItems = [...workItems, ...materialItems];
 
     let currentY = tableTop + rowHeight;
-    allItems.forEach((item) => {
-        doc.text(item.description, tableLeft + 10, currentY + 10, {width: tableWidth - 120});
-        doc.text(formatCurrency(item.total), tableLeft, currentY + 10, {width: tableWidth, align: 'right'});
+
+    for (const item of allItems) {
+        if (currentY + rowHeight > safeRowBottom) {
+            doc.addPage();
+            currentY = 50;
+            drawClassicTableHeader(currentY);
+            currentY += rowHeight;
+        }
+        doc.fillColor('black').font('Helvetica').fontSize(10);
+        doc.text(item.description, tableLeft + 10, currentY + 7, {width: tableWidth - 120});
+        doc.text(formatCurrency(item.total), tableLeft, currentY + 7, {width: tableWidth, align: 'right'});
         doc.moveTo(tableLeft, currentY + rowHeight).lineTo(tableLeft + tableWidth, currentY + rowHeight).stroke('#ddd');
         currentY += rowHeight;
-    });
+    }
 
-    // Totals section - fixed positioning with proper right margin
+    // ── Totals ────────────────────────────────────────────────────────────────
+    const totalsHeight = 75 + (options.taxPercent > 0 ? 15 : 0);
+    if (currentY + totalsHeight > safeTotalsBottom) {
+        doc.addPage();
+        currentY = 50;
+    }
+
     currentY += 15;
-    doc.fontSize(11).font('Helvetica-Bold');
     doc.moveTo(tableLeft + 250, currentY).lineTo(tableLeft + tableWidth, currentY).stroke();
     currentY += 10;
 
-    // Subtotal
-    doc.fontSize(11);
+    doc.fontSize(11).font('Helvetica').fillColor('black');
     doc.text('Subtotal:', tableLeft + tableWidth / 2, currentY, {width: tableWidth / 2, align: 'left'});
-    doc.text(formatCurrency(options.subtotal), tableLeft + tableWidth / 2, currentY, {
-        width: tableWidth / 2,
-        align: 'right'
-    });
+    doc.text(formatCurrency(options.subtotal), tableLeft + tableWidth / 2, currentY, {width: tableWidth / 2, align: 'right'});
     currentY += 15;
 
-    // Tax (if applicable)
     if (options.taxPercent > 0) {
         const taxAmount = options.subtotal * (options.taxPercent / 100);
-        doc.fontSize(11);
-        doc.text(`Tax (${options.taxPercent}%):`, tableLeft + tableWidth / 2, currentY, {
-            width: tableWidth / 2,
-            align: 'left'
-        });
-        doc.text(formatCurrency(taxAmount), tableLeft + tableWidth / 2, currentY, {
-            width: tableWidth / 2,
-            align: 'right'
-        });
+        doc.text(`Tax (${options.taxPercent}%):`, tableLeft + tableWidth / 2, currentY, {width: tableWidth / 2, align: 'left'});
+        doc.text(formatCurrency(taxAmount), tableLeft + tableWidth / 2, currentY, {width: tableWidth / 2, align: 'right'});
         currentY += 15;
     }
 
-    // Total
     doc.fontSize(12).font('Helvetica-Bold');
     doc.text('TOTAL:', tableLeft + tableWidth / 2, currentY, {width: tableWidth / 2, align: 'left'});
-    doc.text(formatCurrency(options.total), tableLeft + tableWidth / 2, currentY, {
-        width: tableWidth / 2,
-        align: 'right'
-    });
+    doc.text(formatCurrency(options.total), tableLeft + tableWidth / 2, currentY, {width: tableWidth / 2, align: 'right'});
     doc.moveTo(tableLeft + 250, currentY + 20).lineTo(tableLeft + tableWidth, currentY + 20).stroke();
 
-    // Footer
-    await renderInvoiceFooter(doc, options, user, pageLeft, pageWidth);
+    renderContentPageFooter(doc, user);
 }
 
 // Professional Invoice Format (format-b)
-async function generateProfessionalInvoice(doc: any, options: InvoiceGenerationRequest, logoBuffer: Buffer | null): Promise<void> {
-    const {client, user, items, total, invoiceNumber, invoiceDate, dueDate} = options;
+function generateProfessionalInvoice(doc: PDFKit.PDFDocument, options: InvoiceGenerationRequest, logoBuffer: Buffer | null): void {
+    const {client, user, items, invoiceNumber, invoiceDate, dueDate} = options;
+    const pageLeft = 50;
+    const pageRight = 550;
+    const pageWidth = 500;
+    const rowHeight = 20;
+    const safeRowBottom = doc.page.height - 150;
+    const safeTotalsBottom = doc.page.height - 90;
 
-    let logoBottomY = 50;
+    // ── Header ────────────────────────────────────────────────────────────────
     if (logoBuffer) {
         try {
             doc.image(logoBuffer, 50, 50, {width: 100});
-            logoBottomY = 160;
         } catch (err) {
             console.warn('Could not render logo:', err);
         }
     }
-
-    // Company name positioned to the right of logo
-    doc.fontSize(18).font('Helvetica-Bold').text(`${user.first_name} ${user.last_name}`, 160, 60);
-
-    // Invoice title and details on the right
-    const pageRight = 550;
-    const pageLeft = 50;
-    const pageWidth = 500;
+    doc.fontSize(18).font('Helvetica-Bold').fillColor('black').text(`${user.first_name} ${user.last_name}`, 160, 60);
     doc.fontSize(24).font('Helvetica-Bold').text('INVOICE', pageLeft, 60, {width: pageWidth, align: 'right'});
-
-    // Invoice details - all right aligned on same column (single spaced)
-    doc.fontSize(10).font('Helvetica');
+    doc.fontSize(10).font('Helvetica').fillColor('black');
     doc.text(`Invoice #: ${invoiceNumber}`, pageLeft, 100, {width: pageWidth, align: 'right'});
     doc.text(`Date: ${formatDate(invoiceDate)}`, pageLeft, 112, {width: pageWidth, align: 'right'});
     doc.text(`Due: ${formatDate(dueDate)}`, pageLeft, 124, {width: pageWidth, align: 'right'});
-
-    // Divider line
     doc.moveTo(pageLeft, 160).lineTo(pageRight, 160).stroke();
 
-    // Bill To section - LEFT SIDE with name and address
+    // ── Bill To ───────────────────────────────────────────────────────────────
     const billToY = 180;
-    const leftColumnX = pageLeft;
     const rightColumnX = pageLeft + pageWidth / 2 + 30;
-
-    doc.fontSize(10).font('Helvetica-Bold').fillColor('black');
-    doc.text('BILL TO:', leftColumnX, billToY);
-
+    doc.fontSize(10).font('Helvetica-Bold').fillColor('black').text('BILL TO:', pageLeft, billToY);
     doc.fontSize(10).font('Helvetica').fillColor('black');
-    doc.text(`${client.first_name} ${client.last_name}`, leftColumnX, billToY + 18, {width: pageWidth / 2 - 30});
-    if (client.first_street) doc.text(client.first_street, leftColumnX, billToY + 30, {width: pageWidth / 2 - 30});
-    if (client.second_street) doc.text(client.second_street, leftColumnX, billToY + 42, {width: pageWidth / 2 - 30});
+    doc.text(`${client.first_name} ${client.last_name}`, pageLeft, billToY + 18, {width: pageWidth / 2 - 30});
+    if (client.first_street) doc.text(client.first_street, pageLeft, billToY + 30, {width: pageWidth / 2 - 30});
+    if (client.second_street) doc.text(client.second_street, pageLeft, billToY + 42, {width: pageWidth / 2 - 30});
     if (client.city || client.state || client.zip) {
         const location = `${client.city || ''}${client.state ? ', ' + client.state : ''}${client.zip ? ' ' + client.zip : ''}`;
-        doc.text(location, leftColumnX, billToY + (client.second_street ? 54 : 42), {width: pageWidth / 2 - 30});
+        doc.text(location, pageLeft, billToY + (client.second_street ? 54 : 42), {width: pageWidth / 2 - 30});
     }
-
-    // Contact info - RIGHT SIDE (email and phone)
-    doc.fontSize(10).font('Helvetica-Bold');
-    doc.text('CONTACT:', rightColumnX, billToY);
-
+    doc.fontSize(10).font('Helvetica-Bold').text('CONTACT:', rightColumnX, billToY);
     doc.fontSize(10).font('Helvetica');
     if (client.email) doc.text(client.email, rightColumnX, billToY + 18, {width: pageWidth / 2 - 30});
     if (client.phone) doc.text(client.phone, rightColumnX, billToY + 33, {width: pageWidth / 2 - 30});
 
-    // Separate work and materials
+    // ── Shared helpers ────────────────────────────────────────────────────────
     const workItems = items.filter((item) => item.type === 'work');
     const materialItems = items.filter((item) => item.type === 'material');
-
     let tableY = 270;
     const tableLeft = pageLeft;
     const tableWidth = pageWidth;
 
-    // Work items section
+    const drawProTableHeader = (y: number): void => {
+        doc.rect(tableLeft, y, tableWidth, rowHeight).fill('#10b981');
+        doc.fontSize(9).font('Helvetica-Bold').fillColor('black');
+        doc.text('Description', 60, y + 6);
+        doc.text('Qty', 300, y + 6);
+        doc.text('Unit Price', 370, y + 6);
+        doc.text('Total', tableLeft, y + 6, {width: tableWidth - 5, align: 'right'});
+    };
+
+    // ── Labor section ─────────────────────────────────────────────────────────
     if (workItems.length > 0) {
+        // Need room for section label + table header + at least one row before checking row-level breaks
+        if (tableY + rowHeight * 3 > safeRowBottom) {
+            doc.addPage();
+            tableY = 50;
+        }
         doc.fontSize(10).font('Helvetica-Bold').text('LABOR', tableLeft, tableY);
         tableY += 20;
-
-        // Table header with matching style
-        doc.rect(tableLeft, tableY, tableWidth, 20).fill('#10b981');
-        doc.fontSize(9).font('Helvetica-Bold').fillColor('black');
-        doc.text('Description', 60, tableY + 6);
-        doc.text('Qty', 300, tableY + 6);
-        doc.text('Unit Price', 370, tableY + 6);
-        doc.text('Total', tableLeft, tableY + 6, {width: tableWidth - 5, align: 'right'});
-
-        tableY += 20;
-        doc.fillColor('black').font('Helvetica').fontSize(9);
+        drawProTableHeader(tableY);
+        tableY += rowHeight;
 
         const workTotal = workItems.reduce((sum, item) => sum + item.total, 0);
-        workItems.forEach((item) => {
+
+        for (const item of workItems) {
+            if (tableY + rowHeight > safeRowBottom) {
+                doc.addPage();
+                tableY = 50;
+                doc.fontSize(10).font('Helvetica-Bold').fillColor('black').text('LABOR (continued)', tableLeft, tableY);
+                tableY += 20;
+                drawProTableHeader(tableY);
+                tableY += rowHeight;
+            }
+            doc.fillColor('black').font('Helvetica').fontSize(9);
             doc.text(item.description, 60, tableY + 6);
             doc.text(item.quantity.toFixed(2), 300, tableY + 6);
             doc.text(formatCurrency(item.unit_price), 370, tableY + 6);
             doc.text(formatCurrency(item.total), tableLeft, tableY + 6, {width: tableWidth, align: 'right'});
-            doc.moveTo(tableLeft, tableY + 20).lineTo(tableLeft + tableWidth, tableY + 20).stroke('#ddd');
-            tableY += 20;
-        });
+            doc.moveTo(tableLeft, tableY + rowHeight).lineTo(tableLeft + tableWidth, tableY + rowHeight).stroke('#ddd');
+            tableY += rowHeight;
+        }
 
+        if (tableY + 35 > safeTotalsBottom) {
+            doc.addPage();
+            tableY = 50;
+        }
         tableY += 10;
-        doc.font('Helvetica-Bold').fontSize(11);
+        doc.font('Helvetica-Bold').fontSize(11).fillColor('black');
         doc.text('Labor Subtotal:', tableLeft + 250, tableY, {width: tableWidth / 2, align: 'left'});
-        doc.text(formatCurrency(workTotal), tableLeft + tableWidth / 2, tableY, {
-            width: tableWidth / 2,
-            align: 'right'
-        });
+        doc.text(formatCurrency(workTotal), tableLeft + tableWidth / 2, tableY, {width: tableWidth / 2, align: 'right'});
         doc.moveTo(tableLeft + 250, tableY + 20).lineTo(tableLeft + tableWidth, tableY + 20).stroke();
-
-        tableY += 20;
+        tableY += 30;
     }
 
-    // Materials section
+    // ── Materials section ─────────────────────────────────────────────────────
     if (materialItems.length > 0) {
+        if (tableY + rowHeight * 3 > safeRowBottom) {
+            doc.addPage();
+            tableY = 50;
+        }
         doc.fontSize(10).font('Helvetica-Bold').text('MATERIALS', tableLeft, tableY);
         tableY += 20;
-
-        // Table header with matching style
-        doc.rect(50, tableY, tableWidth, 20).fill('#10b981');
-        doc.fontSize(9).font('Helvetica-Bold').fillColor('black');
-        doc.text('Description', 60, tableY + 6);
-        doc.text('Qty', 300, tableY + 6);
-        doc.text('Unit Price', 370, tableY + 6);
-        doc.text('Total', tableLeft, tableY + 6, {width: tableWidth - 5, align: 'right'});
-
-        tableY += 20;
-        doc.fillColor('black').font('Helvetica').fontSize(9);
+        drawProTableHeader(tableY);
+        tableY += rowHeight;
 
         const materialTotal = materialItems.reduce((sum, item) => sum + item.total, 0);
-        materialItems.forEach((item) => {
+
+        for (const item of materialItems) {
+            if (tableY + rowHeight > safeRowBottom) {
+                doc.addPage();
+                tableY = 50;
+                doc.fontSize(10).font('Helvetica-Bold').fillColor('black').text('MATERIALS (continued)', tableLeft, tableY);
+                tableY += 20;
+                drawProTableHeader(tableY);
+                tableY += rowHeight;
+            }
+            doc.fillColor('black').font('Helvetica').fontSize(9);
             doc.text(item.description, 60, tableY + 6);
             doc.text(item.quantity.toFixed(2), 300, tableY + 6);
             doc.text(formatCurrency(item.unit_price), 370, tableY + 6);
             doc.text(formatCurrency(item.total), tableLeft, tableY + 6, {width: tableWidth, align: 'right'});
-            doc.moveTo(tableLeft, tableY + 20).lineTo(tableLeft + tableWidth, tableY + 20).stroke('#ddd');
-            tableY += 20;
-        });
+            doc.moveTo(tableLeft, tableY + rowHeight).lineTo(tableLeft + tableWidth, tableY + rowHeight).stroke('#ddd');
+            tableY += rowHeight;
+        }
 
+        if (tableY + 35 > safeTotalsBottom) {
+            doc.addPage();
+            tableY = 50;
+        }
         tableY += 10;
-        doc.font('Helvetica-Bold').fontSize(11);
+        doc.font('Helvetica-Bold').fontSize(11).fillColor('black');
         doc.text('Materials Subtotal:', tableLeft + 250, tableY, {width: tableWidth / 2, align: 'left'});
-        doc.text(formatCurrency(materialTotal), tableLeft + tableWidth / 2, tableY, {
-            width: tableWidth / 2,
-            align: 'right'
-        });
+        doc.text(formatCurrency(materialTotal), tableLeft + tableWidth / 2, tableY, {width: tableWidth / 2, align: 'right'});
         doc.moveTo(tableLeft + 250, tableY + 20).lineTo(tableLeft + tableWidth, tableY + 20).stroke();
-
-        tableY += 20;
+        tableY += 30;
     }
 
-    // Final totals
+    // ── Final totals ──────────────────────────────────────────────────────────
+    const totalsHeight = 70 + (options.taxPercent > 0 ? 15 : 0);
+    if (tableY + totalsHeight > safeTotalsBottom) {
+        doc.addPage();
+        tableY = 50;
+    }
+
     tableY += 10;
-    doc.fontSize(11).font('Helvetica');
-    doc.moveTo(50 + 250, tableY).lineTo(550, tableY).stroke();
+    doc.fontSize(11).font('Helvetica').fillColor('black');
+    doc.moveTo(tableLeft + 250, tableY).lineTo(tableLeft + tableWidth, tableY).stroke();
     tableY += 10;
 
-    // Subtotal
-    doc.text('Subtotal:', 50 + 250, tableY, {width: 500 / 2, align: 'left'});
-    doc.text(formatCurrency(options.subtotal), 50 + 500 / 2, tableY, {width: 500 / 2, align: 'right'});
+    doc.text('Subtotal:', tableLeft + 250, tableY, {width: tableWidth / 2, align: 'left'});
+    doc.text(formatCurrency(options.subtotal), tableLeft + tableWidth / 2, tableY, {width: tableWidth / 2, align: 'right'});
     tableY += 15;
 
-    // Tax (if applicable)
     if (options.taxPercent > 0) {
         const taxAmount = options.subtotal * (options.taxPercent / 100);
-        doc.text(`Tax (${options.taxPercent}%):`, 50 + 250, tableY, {width: 500 / 2, align: 'left'});
-        doc.text(formatCurrency(taxAmount), 50 + 500 / 2, tableY, {width: 500 / 2, align: 'right'});
+        doc.text(`Tax (${options.taxPercent}%):`, tableLeft + 250, tableY, {width: tableWidth / 2, align: 'left'});
+        doc.text(formatCurrency(taxAmount), tableLeft + tableWidth / 2, tableY, {width: tableWidth / 2, align: 'right'});
         tableY += 15;
     }
 
-    // Total
     doc.fontSize(12).font('Helvetica-Bold');
-    doc.text('TOTAL:', 50 + 250, tableY, {width: 500 / 2, align: 'left'});
-    doc.text(formatCurrency(options.total), 50 + 500 / 2, tableY, {width: 500 / 2, align: 'right'});
+    doc.text('TOTAL:', tableLeft + 250, tableY, {width: tableWidth / 2, align: 'left'});
+    doc.text(formatCurrency(options.total), tableLeft + tableWidth / 2, tableY, {width: tableWidth / 2, align: 'right'});
     tableY += 20;
-    doc.moveTo(50 + 250, tableY).lineTo(550, tableY).stroke();
+    doc.moveTo(tableLeft + 250, tableY).lineTo(tableLeft + tableWidth, tableY).stroke();
 
-    // Footer
-    await renderInvoiceFooter(doc, options, user, pageLeft, pageWidth);
+    renderContentPageFooter(doc, user);
 }
 
 // Single invoice PDF endpoint

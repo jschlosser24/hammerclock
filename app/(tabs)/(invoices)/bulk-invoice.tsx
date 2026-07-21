@@ -33,6 +33,14 @@ import {BulkInvoiceClientCard} from '@/components/invoice/BulkInvoiceClientCard'
 import {useSupabaseClient} from '@/lib/useSupabaseClient';
 import {InvoiceInsert} from '@/lib/types';
 
+const APP_BASE_URL = process.env.EXPO_PUBLIC_APP_URL || 'http://localhost:8081';
+
+interface PreparedBulkInvoice {
+    invoiceNumber: string;
+    invoiceOptions: InvoiceGenerationOptions;
+    invoiceRecord?: InvoiceInsert;
+}
+
 export default function BulkInvoiceTab() {
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
@@ -116,10 +124,10 @@ export default function BulkInvoiceTab() {
             setIsGenerating(true);
 
             const pdfFiles: Array<{ name: string; blob: Blob }> = [];
-            const invoiceRecords: InvoiceInsert[] = [];
+            const preparedInvoices: PreparedBulkInvoice[] = [];
             let totalErrors = 0;
 
-            // Generate PDF for each selected client
+            // Prepare invoice data for each selected client
             for (const clientId of selectedClientIds) {
                 try {
                     const clientData = clientInvoiceData.get(clientId);
@@ -163,16 +171,18 @@ export default function BulkInvoiceTab() {
                         materialPartialPayments: materialPartialPaymentsByClient[clientId] || {},
                     };
 
-                    // Generate PDF
-                    const pdfBlob = await generateInvoicePDF(invoiceOptions);
+                    if (!userId) {
+                        preparedInvoices.push({
+                            invoiceNumber,
+                            invoiceOptions,
+                        });
+                        continue;
+                    }
 
-                    pdfFiles.push({
-                        name: `${invoiceNumber}.pdf`,
-                        blob: pdfBlob,
-                    });
-
-                    if (userId) {
-                        invoiceRecords.push({
+                    preparedInvoices.push({
+                        invoiceNumber,
+                        invoiceOptions,
+                        invoiceRecord: {
                             client_id: client.id,
                             clerk_id: userId,
                             invoice_number: invoiceNumber,
@@ -181,10 +191,97 @@ export default function BulkInvoiceTab() {
                             total,
                             status: 'sent',
                             payload: invoiceOptions as unknown as InvoiceInsert['payload'],
-                        });
-                    }
+                        },
+                    });
                 } catch (error) {
                     console.error(`Error generating invoice for client ${clientId}:`, error);
+                    totalErrors++;
+                }
+            }
+
+            if (preparedInvoices.length === 0) {
+                showSnackbar(
+                    totalErrors > 0
+                        ? `Failed to generate any invoices (${totalErrors} errors)`
+                        : 'No invoices to generate',
+                    'error'
+                );
+                return;
+            }
+
+            const invoiceIdByNumber = new Map<string, string>();
+
+            if (supabaseReady && userId) {
+                try {
+                    const invoiceRecords = preparedInvoices
+                        .map((invoice) => invoice.invoiceRecord)
+                        .filter((invoiceRecord): invoiceRecord is InvoiceInsert => Boolean(invoiceRecord));
+                    const {data: savedInvoices, error: saveInvoicesError} = await supabase
+                        .from('invoices')
+                        .insert(invoiceRecords)
+                        .select('id, invoice_number');
+
+                    if (saveInvoicesError) {
+                        throw saveInvoicesError;
+                    }
+
+                    savedInvoices?.forEach((savedInvoice) => {
+                        invoiceIdByNumber.set(savedInvoice.invoice_number, savedInvoice.id);
+                    });
+
+                    for (const savedInvoice of savedInvoices || []) {
+                        const preparedInvoice = preparedInvoices.find(
+                            (invoice) => invoice.invoiceNumber === savedInvoice.invoice_number
+                        );
+
+                        if (!preparedInvoice) {
+                            continue;
+                        }
+
+                        const customerPortalUrl = `${APP_BASE_URL}/pay/${savedInvoice.id}`;
+                        preparedInvoice.invoiceOptions = {
+                            ...preparedInvoice.invoiceOptions,
+                            customerPortalUrl,
+                            includeQrCode: true,
+                        };
+
+                        const {error: updatePayloadError} = await supabase
+                            .from('invoices')
+                            .update({
+                                payload: preparedInvoice.invoiceOptions as unknown as InvoiceInsert['payload'],
+                            })
+                            .eq('id', savedInvoice.id);
+
+                        if (updatePayloadError) {
+                            console.warn(
+                                `Failed to update invoice payload with portal URL for ${preparedInvoice.invoiceNumber}:`,
+                                updatePayloadError
+                            );
+                        }
+                    }
+                } catch (saveError) {
+                    console.warn('Failed to save bulk invoices before PDF generation. Continuing without portal URLs:', saveError);
+                }
+            }
+
+            for (const preparedInvoice of preparedInvoices) {
+                try {
+                    const savedInvoiceId = invoiceIdByNumber.get(preparedInvoice.invoiceNumber);
+                    const invoiceOptions = savedInvoiceId
+                        ? {
+                            ...preparedInvoice.invoiceOptions,
+                            customerPortalUrl: `${APP_BASE_URL}/pay/${savedInvoiceId}`,
+                            includeQrCode: true,
+                        }
+                        : preparedInvoice.invoiceOptions;
+
+                    const pdfBlob = await generateInvoicePDF(invoiceOptions);
+                    pdfFiles.push({
+                        name: `${preparedInvoice.invoiceNumber}.pdf`,
+                        blob: pdfBlob,
+                    });
+                } catch (error) {
+                    console.error(`Error generating PDF for invoice ${preparedInvoice.invoiceNumber}:`, error);
                     totalErrors++;
                 }
             }
@@ -197,20 +294,6 @@ export default function BulkInvoiceTab() {
                     'error'
                 );
                 return;
-            }
-
-            if (supabaseReady && invoiceRecords.length > 0) {
-                try {
-                    const {error: saveInvoicesError} = await supabase
-                        .from('invoices')
-                        .insert(invoiceRecords);
-
-                    if (saveInvoicesError) {
-                        throw saveInvoicesError;
-                    }
-                } catch (saveError) {
-                    console.error('Failed to save bulk invoice history:', saveError);
-                }
             }
 
             // Create and download ZIP file
@@ -1135,4 +1218,3 @@ export default function BulkInvoiceTab() {
         </SafeAreaView>
     );
 }
-

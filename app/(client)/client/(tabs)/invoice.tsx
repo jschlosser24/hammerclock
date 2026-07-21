@@ -35,6 +35,8 @@ import {formatDateDisplay} from '@/lib/dateUtils';
 import {useSupabaseClient} from '@/lib/useSupabaseClient';
 import {InvoiceInsert} from '@/lib/types';
 
+const APP_BASE_URL = process.env.EXPO_PUBLIC_APP_URL || 'http://localhost:8081';
+
 export default function InvoiceTab() {
     const {id: clientId} = useLocalSearchParams<{ id: string }>();
     const {userId} = useAuth();
@@ -156,7 +158,7 @@ export default function InvoiceTab() {
 
             // Generate invoice metadata
             const invoiceNumber = generateInvoiceNumber(client.last_name + client.first_name, endDate);
-            const invoiceOptions: InvoiceGenerationOptions = {
+            const baseInvoiceOptions: InvoiceGenerationOptions = {
                 client,
                 user,
                 items: selectedItems,
@@ -169,6 +171,55 @@ export default function InvoiceTab() {
                 format: selectedFormat,
                 materialPartialPayments: Object.keys(materialPartialPayments).length > 0 ? materialPartialPayments : undefined,
             };
+
+            let invoiceOptions = baseInvoiceOptions;
+
+            if (supabaseReady && userId) {
+                const invoiceRecord: InvoiceInsert = {
+                    client_id: client.id,
+                    clerk_id: userId,
+                    invoice_number: invoiceNumber,
+                    invoice_date: endDate,
+                    due_date: dueDate,
+                    total,
+                    status: 'sent',
+                    payload: baseInvoiceOptions as unknown as InvoiceInsert['payload'],
+                };
+
+                try {
+                    const {data: savedInvoice, error: saveError} = await supabase
+                        .from('invoices')
+                        .insert([invoiceRecord])
+                        .select('id')
+                        .single();
+
+                    if (saveError) {
+                        throw saveError;
+                    }
+
+                    if (savedInvoice?.id) {
+                        const customerPortalUrl = `${APP_BASE_URL}/pay/${savedInvoice.id}`;
+                        invoiceOptions = {
+                            ...baseInvoiceOptions,
+                            customerPortalUrl,
+                            includeQrCode: true,
+                        };
+
+                        const {error: updatePayloadError} = await supabase
+                            .from('invoices')
+                            .update({
+                                payload: invoiceOptions as unknown as InvoiceInsert['payload'],
+                            })
+                            .eq('id', savedInvoice.id);
+
+                        if (updatePayloadError) {
+                            console.warn('Failed to update invoice payload with portal URL:', updatePayloadError);
+                        }
+                    }
+                } catch (saveError) {
+                    console.warn('Failed to save invoice before PDF generation. Continuing without portal URL:', saveError);
+                }
+            }
 
             // Generate PDF
             const pdfBlob = await generateInvoicePDF(invoiceOptions);
@@ -184,30 +235,6 @@ export default function InvoiceTab() {
                 await printInvoice(pdfBlob);
             }
 
-            if (supabaseReady && userId) {
-                const invoiceRecord: InvoiceInsert = {
-                    client_id: client.id,
-                    clerk_id: userId,
-                    invoice_number: invoiceNumber,
-                    invoice_date: endDate,
-                    due_date: dueDate,
-                    total,
-                    status: 'sent',
-                    payload: invoiceOptions as unknown as InvoiceInsert['payload'],
-                };
-
-                try {
-                    const {error: invoiceSaveError} = await supabase
-                        .from('invoices')
-                        .insert([invoiceRecord]);
-
-                    if (invoiceSaveError) {
-                        throw invoiceSaveError;
-                    }
-                } catch (saveError) {
-                    console.error('Failed to save invoice history:', saveError);
-                }
-            }
         } catch (error) {
             console.error('Invoice generation error:', error);
             showSnackbar(`Failed to generate invoice: ${(error as Error).message}`, 'error');
@@ -1284,5 +1311,4 @@ export default function InvoiceTab() {
         </SafeAreaView>
     );
 }
-
 

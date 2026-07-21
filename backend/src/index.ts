@@ -15,6 +15,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import PDFDocument from 'pdfkit';
 import JSZip from 'jszip';
+import QRCode from 'qrcode';
 import Stripe from 'stripe';
 
 dotenv.config();
@@ -58,6 +59,8 @@ interface InvoiceGenerationRequest {
     dueDate: string;
     format: 'format-a' | 'format-b';
     paymentLink?: string;
+    customerPortalUrl?: string;
+    includeQrCode?: boolean;
 }
 
 interface BulkInvoiceRequest {
@@ -80,6 +83,24 @@ interface StripeCheckoutSessionMetadata {
 interface InvoiceWebhookRecord {
     id: string;
     clerk_id: string;
+}
+
+interface PublicInvoiceClientRecord {
+    first_name?: string | null;
+    last_name?: string | null;
+    email?: string | null;
+}
+
+interface PublicInvoiceRecord {
+    invoice_number: string;
+    invoice_date: string;
+    due_date: string;
+    total: number;
+    status: string;
+    payment_status: string;
+    stripe_payment_link?: string | null;
+    payload?: unknown;
+    client?: PublicInvoiceClientRecord | PublicInvoiceClientRecord[] | null;
 }
 
 // Simple in-memory cache for logos
@@ -142,6 +163,10 @@ function getSupabaseConfig(): { url: string; serviceRoleKey: string } {
     }
 
     return {url, serviceRoleKey};
+}
+
+function hasSupabaseConfig(): boolean {
+    return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
 function getCheckoutMetadata(metadata: Stripe.Metadata | null | undefined): StripeCheckoutSessionMetadata {
@@ -214,6 +239,97 @@ async function updateInvoicePaymentState(invoiceId: string, paymentStatus: 'succ
     if (!response.ok) {
         throw new Error(`Failed to update invoice ${invoiceId} payment status`);
     }
+}
+
+function normalizePublicInvoiceClient(client: PublicInvoiceRecord['client']): PublicInvoiceClientRecord | null {
+    if (!client) {
+        return null;
+    }
+
+    if (Array.isArray(client)) {
+        return client[0] || null;
+    }
+
+    return client;
+}
+
+function getPublicInvoiceStatus(status: string, dueDate: string, paymentStatus: string): 'sent' | 'paid' | 'overdue' {
+    if (status === 'paid' || paymentStatus === 'succeeded') {
+        return 'paid';
+    }
+
+    const dueDateValue = new Date(`${dueDate}T23:59:59`);
+
+    if (!Number.isNaN(dueDateValue.getTime()) && dueDateValue.getTime() < Date.now()) {
+        return 'overdue';
+    }
+
+    return 'sent';
+}
+
+function getInvoicePayloadValue(payload: unknown): Record<string, unknown> | null {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return null;
+    }
+
+    return payload as Record<string, unknown>;
+}
+
+function getPublicInvoiceItems(payload: Record<string, unknown> | null): InvoiceItem[] {
+    if (!Array.isArray(payload?.items)) {
+        return [];
+    }
+
+    return payload.items
+        .map((item) => {
+            if (!item || typeof item !== 'object' || Array.isArray(item)) {
+                return null;
+            }
+
+            const candidate = item as Partial<InvoiceItem>;
+
+            if (
+                typeof candidate.description !== 'string' ||
+                typeof candidate.quantity !== 'number' ||
+                typeof candidate.total !== 'number' ||
+                typeof candidate.unit_price !== 'number' ||
+                (candidate.type !== 'work' && candidate.type !== 'material')
+            ) {
+                return null;
+            }
+
+            return {
+                description: candidate.description,
+                quantity: candidate.quantity,
+                total: candidate.total,
+                unit_price: candidate.unit_price,
+                type: candidate.type,
+            };
+        })
+        .filter((item): item is InvoiceItem => Boolean(item));
+}
+
+async function fetchPublicInvoiceRecord(invoiceId: string): Promise<PublicInvoiceRecord | null> {
+    const {url, serviceRoleKey} = getSupabaseConfig();
+    const select = encodeURIComponent(
+        'invoice_number,invoice_date,due_date,total,status,payment_status,stripe_payment_link,payload,client:client_id(first_name,last_name,email)'
+    );
+    const response = await fetch(
+        `${url}/rest/v1/invoices?id=eq.${encodeURIComponent(invoiceId)}&select=${select}`,
+        {
+            headers: {
+                apikey: serviceRoleKey,
+                Authorization: `Bearer ${serviceRoleKey}`,
+            },
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error(`Failed to load invoice ${invoiceId} from Supabase`);
+    }
+
+    const data = await response.json() as PublicInvoiceRecord[];
+    return data[0] || null;
 }
 
 async function insertPaymentRecord(payment: {
@@ -351,18 +467,70 @@ async function generateInvoicePDF(options: InvoiceGenerationRequest): Promise<Bu
         doc.on('end', () => resolve(Buffer.concat(buffers)));
         doc.on('error', reject);
 
-        if (options.format === 'format-a') {
-            generateClassicInvoice(doc, options, logoBuffer);
-        } else {
-            generateProfessionalInvoice(doc, options, logoBuffer);
-        }
+        void (async () => {
+            try {
+                if (options.format === 'format-a') {
+                    await generateClassicInvoice(doc, options, logoBuffer);
+                } else {
+                    await generateProfessionalInvoice(doc, options, logoBuffer);
+                }
 
-        doc.end();
+                doc.end();
+            } catch (error) {
+                reject(error);
+            }
+        })();
+    });
+}
+
+async function renderInvoiceFooter(doc: any, options: InvoiceGenerationRequest, user: InvoiceGenerationRequest['user'], pageLeft: number, pageWidth: number): Promise<void> {
+    const paymentUrl = options.customerPortalUrl || options.paymentLink;
+    const shouldRenderQrCode = Boolean(options.customerPortalUrl && options.includeQrCode !== false);
+    const footerTextWidth = shouldRenderQrCode ? pageWidth - 110 : pageWidth;
+    const footerAlignment = shouldRenderQrCode ? 'left' : 'center';
+
+    doc.fontSize(8).font('Helvetica').fillColor('#999');
+
+    if (paymentUrl) {
+        doc.fontSize(9).font('Helvetica').fillColor('#1a56db');
+        doc.text(`Pay online: ${paymentUrl}`, pageLeft, doc.page.height - 85, {
+            width: footerTextWidth,
+            align: footerAlignment,
+        });
+    }
+
+    if (shouldRenderQrCode && options.customerPortalUrl) {
+        const qrBuffer = await QRCode.toBuffer(options.customerPortalUrl, {
+            width: 80,
+            margin: 1,
+            color: {
+                dark: '#000000',
+                light: '#ffffff',
+            },
+        });
+        const qrX = doc.page.width - 36 - 80;
+        const qrY = doc.page.height - 120;
+        doc.image(qrBuffer, qrX, qrY, {width: 80});
+        doc.fontSize(8).font('Helvetica').fillColor('#999');
+        doc.text('Scan to pay', qrX, doc.page.height - 35, {
+            width: 80,
+            align: 'center',
+        });
+    }
+
+    doc.fontSize(8).font('Helvetica').fillColor('#999');
+    doc.text('Thank you for your business!', pageLeft, doc.page.height - 70, {
+        width: footerTextWidth,
+        align: footerAlignment,
+    });
+    doc.text(`© ${new Date().getFullYear()} ${user.first_name} ${user.last_name}. All rights reserved.`, pageLeft, doc.page.height - 60, {
+        width: footerTextWidth,
+        align: footerAlignment,
     });
 }
 
 // Classic Invoice Format (format-a)
-function generateClassicInvoice(doc: any, options: InvoiceGenerationRequest, logoBuffer: Buffer | null) {
+async function generateClassicInvoice(doc: any, options: InvoiceGenerationRequest, logoBuffer: Buffer | null): Promise<void> {
     const {client, user, items, total, invoiceNumber, invoiceDate, dueDate} = options;
 
     // Header with logo and company name side by side
@@ -486,23 +654,11 @@ function generateClassicInvoice(doc: any, options: InvoiceGenerationRequest, log
     doc.moveTo(tableLeft + 250, currentY + 20).lineTo(tableLeft + tableWidth, currentY + 20).stroke();
 
     // Footer
-    doc.fontSize(8).font('Helvetica').fillColor('#999');
-    if (options.paymentLink) {
-        doc.fontSize(9).font('Helvetica').fillColor('#1a56db');
-        doc.text(`Pay online: ${options.paymentLink}`, pageLeft, doc.page.height - 85, {
-            width: pageWidth,
-            align: 'center',
-        });
-        doc.fontSize(8).font('Helvetica').fillColor('#999');
-    }
-    doc.text('Thank you for your business!', pageLeft, doc.page.height - 70, {align: 'center'});
-    doc.text(`© ${new Date().getFullYear()} ${user.first_name} ${user.last_name}. All rights reserved.`, pageLeft, doc.page.height - 60, {
-        align: 'center',
-    });
+    await renderInvoiceFooter(doc, options, user, pageLeft, pageWidth);
 }
 
 // Professional Invoice Format (format-b)
-function generateProfessionalInvoice(doc: any, options: InvoiceGenerationRequest, logoBuffer: Buffer | null) {
+async function generateProfessionalInvoice(doc: any, options: InvoiceGenerationRequest, logoBuffer: Buffer | null): Promise<void> {
     const {client, user, items, total, invoiceNumber, invoiceDate, dueDate} = options;
 
     let logoBottomY = 50;
@@ -669,19 +825,7 @@ function generateProfessionalInvoice(doc: any, options: InvoiceGenerationRequest
     doc.moveTo(50 + 250, tableY).lineTo(550, tableY).stroke();
 
     // Footer
-    doc.fontSize(8).font('Helvetica').fillColor('#999');
-    if (options.paymentLink) {
-        doc.fontSize(9).font('Helvetica').fillColor('#1a56db');
-        doc.text(`Pay online: ${options.paymentLink}`, pageLeft, doc.page.height - 85, {
-            width: pageWidth,
-            align: 'center',
-        });
-        doc.fontSize(8).font('Helvetica').fillColor('#999');
-    }
-    doc.text('Thank you for your business!', pageLeft, doc.page.height - 70, {align: 'center'});
-    doc.text(`© ${new Date().getFullYear()} ${user.first_name} ${user.last_name}. All rights reserved.`, pageLeft, doc.page.height - 60, {
-        align: 'center',
-    });
+    await renderInvoiceFooter(doc, options, user, pageLeft, pageWidth);
 }
 
 // Single invoice PDF endpoint
@@ -784,6 +928,47 @@ app.post('/api/create-payment-link', async (req: Request, res: Response): Promis
     } catch (error) {
         console.error('Stripe checkout session creation failed:', error);
         res.status(500).json({error: 'Failed to create payment link'});
+    }
+});
+
+app.get('/api/invoice/:invoiceId/public', async (req: Request, res: Response): Promise<void> => {
+    if (!hasSupabaseConfig()) {
+        res.status(503).json({error: 'Supabase service role configuration is missing'});
+        return;
+    }
+
+    try {
+        const invoice = await fetchPublicInvoiceRecord(req.params.invoiceId);
+
+        if (!invoice) {
+            res.status(404).json({error: 'Invoice not found'});
+            return;
+        }
+
+        const payload = getInvoicePayloadValue(invoice.payload);
+        const payloadItems = getPublicInvoiceItems(payload);
+        const payloadSubtotal = typeof payload?.subtotal === 'number' ? payload.subtotal : invoice.total;
+        const payloadTaxPercent = typeof payload?.taxPercent === 'number' ? payload.taxPercent : 0;
+        const client = normalizePublicInvoiceClient(invoice.client);
+        const clientName = `${client?.first_name || ''} ${client?.last_name || ''}`.trim() || 'Valued Customer';
+
+        res.json({
+            invoiceNumber: invoice.invoice_number,
+            invoiceDate: invoice.invoice_date,
+            dueDate: invoice.due_date,
+            total: invoice.total,
+            status: getPublicInvoiceStatus(invoice.status, invoice.due_date, invoice.payment_status),
+            paymentStatus: invoice.payment_status || 'unpaid',
+            stripePaymentLink: invoice.stripe_payment_link || null,
+            clientName,
+            clientEmail: client?.email || null,
+            items: payloadItems,
+            subtotal: payloadSubtotal,
+            taxPercent: payloadTaxPercent,
+        });
+    } catch (error) {
+        console.error('Public invoice lookup failed:', error);
+        res.status(500).json({error: 'Failed to load invoice'});
     }
 });
 

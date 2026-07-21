@@ -52,7 +52,7 @@ export default function RootLayout() {
 
     useEffect(() => {
         // Simple auth redirect logic
-        const inAuthGroup = segments[0] === '(auth)';
+        const inPublicGroup = segments[0] === '(auth)' || segments[0] === '(payment)';
 
         // Hide splash after a bit (or on auth load)
         setTimeout(() => SplashScreen.hideAsync(), 1500);
@@ -84,7 +84,7 @@ export default function RootLayout() {
 function RootLayoutNav() {
     const colorScheme = useColorScheme();
     const segments = useSegments();
-    const inAuthGroup = segments[0] === '(auth)';
+    const inPublicGroup = segments[0] === '(auth)' || segments[0] === '(payment)';
     const router = useRouter();
 
     return (
@@ -93,7 +93,7 @@ function RootLayoutNav() {
                 <View className={`flex-1 ${colorScheme === 'dark' ? 'dark' : ''}`}>
                     <ClerkProvider tokenCache={tokenCache}>
                         <SupabaseAuthSync>
-                            {inAuthGroup ? (
+                            {inPublicGroup ? (
                                 // Auth routes - always render them
                                 <Slot/>
                             ) : (

@@ -29,6 +29,8 @@ export interface InvoiceGenerationOptions {
     dueDate: string;
     format: InvoiceFormat;
     paymentLink?: string;
+    customerPortalUrl?: string;
+    includeQrCode?: boolean;
     materialPartialPayments?: { [key: string]: number }; // Maps material item ID to paid amount
 }
 
@@ -266,5 +268,4 @@ export function generateDueDate(invoiceDate: string, days: number = 30): string 
     date.setDate(date.getDate() + days);
     return date.toISOString().split('T')[0];
 }
-
 

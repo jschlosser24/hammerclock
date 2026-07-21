@@ -581,45 +581,49 @@ export default function InvoicesTab() {
                                             ) : null}
                                         </View>
 
-                                        {invoice.refunds && invoice.refunds.length > 0 ? (
-                                            <View className="gap-1">
-                                                <Text className="text-xs font-semibold text-orange-500">Refund Notes</Text>
-                                                {invoice.refunds.map((refund) => (
-                                                    <View key={refund.id} className="flex-row items-start gap-2">
-                                                        <Text className="text-xs font-semibold text-orange-500">-${Number(refund.amount).toFixed(2)}</Text>
-                                                        {refund.reason ? (
-                                                            <Text className="text-xs text-muted dark:text-muted-dark flex-1">{refund.reason}</Text>
-                                                        ) : (
-                                                            <Text className="text-xs text-muted dark:text-muted-dark italic">No note</Text>
-                                                        )}
-                                                    </View>
-                                                ))}
-                                            </View>
-                                        ) : null}
-
-                                        <View className="flex-row items-center gap-3">
-                                            <Pressable
-                                                onPress={() => handleRedownload(invoice)}
-                                                disabled={!invoicePayload || redownloadingInvoiceId === invoice.id}
-                                                className={`rounded-lg px-3 py-2 items-center flex-row gap-2 ${!invoicePayload || redownloadingInvoiceId === invoice.id ? 'bg-muted dark:bg-muted-dark opacity-60' : 'bg-primary'}`}
-                                            >
-                                                <Ionicons name="download-outline" size={16} color="#ffffff" />
-                                                <Text className="text-white text-sm font-semibold">
-                                                    {redownloadingInvoiceId === invoice.id ? 'Downloading…' : 'PDF'}
-                                                </Text>
-                                            </Pressable>
-
-                                            {invoice.payment_status === 'succeeded' && invoice.total_refunded < invoice.total ? (
+                                        <View className="flex-row items-start justify-between gap-4">
+                                            {/* Left: action buttons */}
+                                            <View className="flex-row items-center gap-3">
                                                 <Pressable
-                                                    onPress={() => {
-                                                        setRefundingInvoiceId(invoice.id);
-                                                        setRefundAmount((invoice.total - (invoice.total_refunded ?? 0)).toFixed(2));
-                                                        setRefundReason('');
-                                                    }}
-                                                    className="rounded-lg px-3 py-2 items-center bg-orange-500"
+                                                    onPress={() => handleRedownload(invoice)}
+                                                    disabled={!invoicePayload || redownloadingInvoiceId === invoice.id}
+                                                    className={`rounded-lg px-3 py-2 items-center flex-row gap-2 ${!invoicePayload || redownloadingInvoiceId === invoice.id ? 'bg-muted dark:bg-muted-dark opacity-60' : 'bg-primary'}`}
                                                 >
-                                                    <Text className="text-white text-sm font-semibold">Refund</Text>
+                                                    <Ionicons name="download-outline" size={16} color="#ffffff" />
+                                                    <Text className="text-white text-sm font-semibold">
+                                                        {redownloadingInvoiceId === invoice.id ? 'Downloading…' : 'PDF'}
+                                                    </Text>
                                                 </Pressable>
+
+                                                {invoice.payment_status === 'succeeded' && invoice.total_refunded < invoice.total ? (
+                                                    <Pressable
+                                                        onPress={() => {
+                                                            setRefundingInvoiceId(invoice.id);
+                                                            setRefundAmount((invoice.total - (invoice.total_refunded ?? 0)).toFixed(2));
+                                                            setRefundReason('');
+                                                        }}
+                                                        className="rounded-lg px-3 py-2 items-center bg-orange-500"
+                                                    >
+                                                        <Text className="text-white text-sm font-semibold">Refund</Text>
+                                                    </Pressable>
+                                                ) : null}
+                                            </View>
+
+                                            {/* Right: refund notes */}
+                                            {invoice.refunds && invoice.refunds.length > 0 ? (
+                                                <View className="flex-1 items-end gap-1">
+                                                    <Text className="text-xs font-semibold text-orange-500">Refund Notes</Text>
+                                                    {invoice.refunds.map((refund) => (
+                                                        <View key={refund.id} className="flex-row items-start gap-2">
+                                                            <Text className="text-xs font-semibold text-orange-500">-${Number(refund.amount).toFixed(2)}</Text>
+                                                            {refund.reason ? (
+                                                                <Text className="text-xs text-muted dark:text-muted-dark text-right">{refund.reason}</Text>
+                                                            ) : (
+                                                                <Text className="text-xs text-muted dark:text-muted-dark italic">No note</Text>
+                                                            )}
+                                                        </View>
+                                                    ))}
+                                                </View>
                                             ) : null}
                                         </View>
                                     </View>

@@ -32,7 +32,7 @@ interface PublicInvoiceResponse {
     dueDate: string;
     total: number;
     status: 'sent' | 'paid' | 'overdue';
-    paymentStatus: 'unpaid' | 'pending' | 'succeeded' | 'failed';
+    paymentStatus: 'unpaid' | 'pending' | 'succeeded' | 'failed' | 'refunded';
     stripePaymentLink?: string | null;
     clientName: string;
     clientEmail?: string | null;
@@ -108,6 +108,22 @@ export default function PaymentInvoiceScreen() {
                 label: 'Paid',
                 containerClasses: 'bg-emerald-500/15 border-emerald-500/30',
                 textClasses: 'text-emerald-600 dark:text-emerald-400',
+            };
+        }
+
+        if (invoice.paymentStatus === 'refunded') {
+            return {
+                label: 'Refunded',
+                containerClasses: 'bg-slate-500/15 border-slate-500/30',
+                textClasses: 'text-slate-600 dark:text-slate-400',
+            };
+        }
+
+        if (invoice.paymentStatus === 'failed') {
+            return {
+                label: 'Payment Failed',
+                containerClasses: 'bg-red-500/15 border-red-500/30',
+                textClasses: 'text-red-600 dark:text-red-400',
             };
         }
 
@@ -317,18 +333,38 @@ export default function PaymentInvoiceScreen() {
                                     ✅ This invoice has been paid
                                 </Text>
                             </View>
+                        ) : invoice.paymentStatus === 'refunded' ? (
+                            <View className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 dark:border-slate-700 dark:bg-slate-800">
+                                <Text className="text-base font-semibold text-slate-700 dark:text-slate-300">
+                                    ↩ A refund has been issued for this invoice
+                                </Text>
+                            </View>
                         ) : (
-                            <Pressable
-                                onPress={handlePayNow}
-                                disabled={isOpeningPayment}
-                                className="mt-6 items-center rounded-2xl bg-emerald-500 px-5 py-4 active:opacity-80 disabled:opacity-60"
-                            >
-                                {isOpeningPayment ? (
-                                    <ActivityIndicator color="#ffffff"/>
-                                ) : (
-                                    <Text className="text-lg font-semibold text-white">Pay Now</Text>
-                                )}
-                            </Pressable>
+                            <View className="mt-6 gap-3">
+                                {invoice.paymentStatus === 'failed' ? (
+                                    <View className="rounded-2xl border border-red-200 bg-red-50 px-4 py-4 dark:border-red-500/30 dark:bg-red-500/10">
+                                        <Text className="text-sm font-semibold text-red-700 dark:text-red-400">
+                                            ⚠️ Your previous payment attempt was not successful.
+                                        </Text>
+                                        <Text className="mt-1 text-sm text-red-600 dark:text-red-300">
+                                            Please try again below or contact the business if the issue persists.
+                                        </Text>
+                                    </View>
+                                ) : null}
+                                <Pressable
+                                    onPress={handlePayNow}
+                                    disabled={isOpeningPayment}
+                                    className="items-center rounded-2xl bg-emerald-500 px-5 py-4 active:opacity-80 disabled:opacity-60"
+                                >
+                                    {isOpeningPayment ? (
+                                        <ActivityIndicator color="#ffffff"/>
+                                    ) : (
+                                        <Text className="text-lg font-semibold text-white">
+                                            {invoice.paymentStatus === 'failed' ? 'Retry Payment' : 'Pay Now'}
+                                        </Text>
+                                    )}
+                                </Pressable>
+                            </View>
                         )}
                     </View>
                 </View>

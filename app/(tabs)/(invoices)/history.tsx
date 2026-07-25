@@ -20,18 +20,19 @@ import {useFocusEffect} from '@react-navigation/native';
 import {Footer} from '@/components/Footer';
 import {useSnackbar} from '@/lib/SnackbarContext';
 import {useClient} from '@/hooks/useClient';
-import {InvoiceHistoryRecord, useInvoiceHistory} from '@/hooks/useInvoiceHistory';
+import {InvoiceHistoryRecord, InvoiceStatus, useInvoiceHistory} from '@/hooks/useInvoiceHistory';
 import {downloadInvoicePDF, generateInvoicePDF, InvoiceGenerationOptions} from '@/lib/invoiceGenerator';
 import {formatDateDisplay} from '@/lib/dateUtils';
 import {Client} from '@/lib/types';
 
-type InvoiceStatusFilter = 'all' | 'sent' | 'paid' | 'overdue';
+type InvoiceStatusFilter = 'all' | 'draft' | 'sent' | 'paid' | 'overdue';
 type PaymentStatus = 'unpaid' | 'pending' | 'succeeded' | 'failed' | 'refunded';
 
 const PDF_API_BASE_URL = process.env.EXPO_PUBLIC_PDF_API_URL || 'http://localhost:3001';
 
 const STATUS_OPTIONS: Array<{label: string; value: InvoiceStatusFilter}> = [
     {label: 'All Statuses', value: 'all'},
+    {label: 'Draft', value: 'draft'},
     {label: 'Sent', value: 'sent'},
     {label: 'Paid', value: 'paid'},
     {label: 'Overdue', value: 'overdue'},
@@ -106,6 +107,8 @@ function getClientName(client: Client | null): string {
 
 function getStatusBadgeClasses(status: string): string {
     switch (status) {
+        case 'draft':
+            return 'bg-slate-500/15 border-slate-500/30';
         case 'paid':
             return 'bg-emerald-500/15 border-emerald-500/30';
         case 'overdue':
@@ -117,6 +120,8 @@ function getStatusBadgeClasses(status: string): string {
 
 function getStatusTextClasses(status: string): string {
     switch (status) {
+        case 'draft':
+            return 'text-slate-600 dark:text-slate-400';
         case 'paid':
             return 'text-emerald-600 dark:text-emerald-400';
         case 'overdue':
@@ -194,6 +199,7 @@ export default function InvoicesTab() {
         error,
         isReady: invoiceHistoryReady,
         fetchInvoices,
+        updateInvoiceStatus,
     } = useInvoiceHistory();
 
     const [selectedClientId, setSelectedClientId] = useState('');
@@ -210,6 +216,8 @@ export default function InvoicesTab() {
     const [refundAmount, setRefundAmount] = useState('');
     const [refundReason, setRefundReason] = useState('');
     const [isSubmittingRefund, setIsSubmittingRefund] = useState(false);
+    const [changingStatusInvoiceId, setChangingStatusInvoiceId] = useState<string | null>(null);
+    const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
     useFocusEffect(
         useCallback(() => {
@@ -262,6 +270,32 @@ export default function InvoicesTab() {
             endDate: endDate || undefined,
             status: selectedStatus === 'all' ? undefined : selectedStatus,
         });
+    };
+
+    const changingStatusInvoice = useMemo(
+        () => invoices.find((inv) => inv.id === changingStatusInvoiceId) || null,
+        [invoices, changingStatusInvoiceId]
+    );
+
+    const CHANGE_STATUS_OPTIONS: Array<{label: string; value: InvoiceStatus}> = [
+        {label: 'Draft', value: 'draft'},
+        {label: 'Sent', value: 'sent'},
+        {label: 'Paid', value: 'paid'},
+        {label: 'Overdue', value: 'overdue'},
+    ];
+
+    const handleStatusChange = async (newStatus: InvoiceStatus) => {
+        if (!changingStatusInvoiceId) return;
+        try {
+            setIsUpdatingStatus(true);
+            await updateInvoiceStatus(changingStatusInvoiceId, newStatus);
+            showSnackbar(`Invoice status updated to ${newStatus}`, 'success');
+            setChangingStatusInvoiceId(null);
+        } catch {
+            showSnackbar('Failed to update invoice status', 'error');
+        } finally {
+            setIsUpdatingStatus(false);
+        }
     };
 
     const handleRedownload = async (invoice: InvoiceHistoryRecord) => {
@@ -537,11 +571,14 @@ export default function InvoicesTab() {
                                                 </Text>
                                             </View>
                                             <View className="items-end gap-2">
-                                                <View className={`px-3 py-1 rounded-full border ${getStatusBadgeClasses(invoice.status)}`}>
+                                                <Pressable
+                                                    onPress={() => setChangingStatusInvoiceId(invoice.id)}
+                                                    className={`px-3 py-1 rounded-full border ${getStatusBadgeClasses(invoice.status)}`}
+                                                >
                                                     <Text className={`text-xs font-semibold uppercase ${getStatusTextClasses(invoice.status)}`}>
                                                         {invoice.status}
                                                     </Text>
-                                                </View>
+                                                </Pressable>
                                                 {invoice.payment_status && invoice.payment_status !== 'unpaid' ? (
                                                     <View className={`px-3 py-1 rounded-full border ${getPaymentStatusBadgeClasses(invoice.payment_status as PaymentStatus)}`}>
                                                         <Text className={`text-xs font-semibold uppercase ${getPaymentStatusTextClasses(invoice.payment_status as PaymentStatus)}`}>
@@ -756,6 +793,63 @@ export default function InvoicesTab() {
                 showEndDatePicker,
                 () => setShowEndDatePicker(false)
             )}
+
+            <Modal
+                visible={Boolean(changingStatusInvoice)}
+                transparent
+                animationType="fade"
+                onRequestClose={() => {
+                    if (!isUpdatingStatus) setChangingStatusInvoiceId(null);
+                }}
+            >
+                <Pressable
+                    onPress={() => {
+                        if (!isUpdatingStatus) setChangingStatusInvoiceId(null);
+                    }}
+                    className="flex-1 bg-black/50 items-center justify-center"
+                    style={{backgroundColor: 'rgba(0, 0, 0, 0.5)'}}
+                >
+                    <Pressable
+                        onPress={(event) => event.stopPropagation()}
+                        className={`rounded-lg p-4 m-4 w-80 ${isDark ? 'bg-gray-800' : 'bg-white'}`}
+                        style={{backgroundColor: isDark ? '#1f2937' : '#ffffff'}}
+                    >
+                        <Text className={`text-lg font-bold mb-1 ${isDark ? 'text-white' : 'text-foreground'}`}>
+                            Change Status
+                        </Text>
+                        {changingStatusInvoice ? (
+                            <Text className={`text-sm mb-4 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                                {changingStatusInvoice.invoice_number} — currently <Text className="font-semibold">{changingStatusInvoice.status}</Text>
+                            </Text>
+                        ) : null}
+                        {CHANGE_STATUS_OPTIONS.map((option) => (
+                            <Pressable
+                                key={option.value}
+                                onPress={() => handleStatusChange(option.value)}
+                                disabled={isUpdatingStatus || changingStatusInvoice?.status === option.value}
+                                className={`px-3 py-3 rounded-lg mb-2 flex-row items-center gap-3 ${
+                                    changingStatusInvoice?.status === option.value
+                                        ? 'bg-primary/15 border border-primary/30'
+                                        : 'bg-background dark:bg-background-dark'
+                                } ${isUpdatingStatus ? 'opacity-60' : ''}`}
+                            >
+                                <View className={`w-3 h-3 rounded-full border ${getStatusBadgeClasses(option.value)}`} />
+                                <Text className="text-foreground dark:text-foreground-dark font-semibold">
+                                    {option.label}
+                                </Text>
+                                {changingStatusInvoice?.status === option.value ? (
+                                    <Text className="text-xs text-muted dark:text-muted-dark ml-auto">current</Text>
+                                ) : null}
+                            </Pressable>
+                        ))}
+                        {isUpdatingStatus ? (
+                            <View className="py-2 items-center">
+                                <ActivityIndicator size="small" />
+                            </View>
+                        ) : null}
+                    </Pressable>
+                </Pressable>
+            </Modal>
 
             <Modal
                 visible={Boolean(refundingInvoice)}

@@ -22,12 +22,13 @@ import {Ionicons} from '@expo/vector-icons';
 import TodoCard from '@/components/dashboard/TodoCard';
 import RevenueCard from '@/components/dashboard/RevenueCard';
 import MonthlyRevenueCard from '@/components/dashboard/MonthlyRevenueCard';
+import OverdueInvoicesCard from '@/components/dashboard/OverdueInvoicesCard';
 import EditTodoModal from '@/components/dashboard/EditTodoModal';
 import {useWorkLog} from '@/hooks/useWorkLog';
 import {useJobType} from '@/hooks/useJobType';
 import {WorkLog} from '@/lib/types';
 
-type CardType = 'todo' | 'revenue' | 'monthlyRevenue';
+type CardType = 'todo' | 'revenue' | 'monthlyRevenue' | 'overdueInvoices';
 
 interface CardConfig {
     id: string;
@@ -50,6 +51,7 @@ export default function Dashboard() {
         {id: 'todo-1', type: 'todo', visible: true, order: 0},
         {id: 'revenue-1', type: 'revenue', visible: true, order: 1},
         {id: 'monthlyRevenue-1', type: 'monthlyRevenue', visible: true, order: 2},
+        {id: 'overdueInvoices-1', type: 'overdueInvoices', visible: true, order: 3},
     ]);
     const [cardsLoaded, setCardsLoaded] = useState(false);
     const [editingLogId, setEditingLogId] = useState<string | null>(null);
@@ -167,6 +169,8 @@ export default function Dashboard() {
                 return <RevenueCard key={card.id}/>;
             case 'monthlyRevenue':
                 return <MonthlyRevenueCard key={card.id}/>;
+            case 'overdueInvoices':
+                return <OverdueInvoicesCard key={card.id}/>;
             default:
                 return null;
         }
@@ -221,6 +225,7 @@ export default function Dashboard() {
                                             {card.type === 'todo' && "Today's To-Do"}
                                             {card.type === 'revenue' && "Revenue"}
                                             {card.type === 'monthlyRevenue' && "Monthly Revenue"}
+                                            {card.type === 'overdueInvoices' && "Overdue Invoices"}
                                         </Text>
                                     </View>
                                     <View className="flex-row gap-2">

@@ -14,7 +14,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {useSupabaseClient} from '@/lib/useSupabaseClient';
 import {Client, Invoice, InvoiceInsert, Refund} from '@/lib/types';
 
-export type InvoiceStatus = 'sent' | 'paid' | 'overdue';
+export type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'overdue';
 
 export interface InvoiceHistoryFilters {
     clientId?: string;
@@ -42,6 +42,7 @@ interface UseInvoiceHistoryReturn {
     saveInvoice: (data: InvoiceInsert) => Promise<Invoice | null>;
     deleteInvoice: (id: string) => Promise<void>;
     updatePaymentLink: (invoiceId: string, stripePaymentLink: string) => Promise<void>;
+    updateInvoiceStatus: (invoiceId: string, status: InvoiceStatus) => Promise<void>;
 }
 
 function getErrorMessage(error: unknown): string {
@@ -100,11 +101,30 @@ export function useInvoiceHistory(): UseInvoiceHistoryReturn {
                 throw fetchError;
             }
 
+            const today = new Date().toISOString().split('T')[0];
             const normalizedInvoices = ((data || []) as unknown as InvoiceHistoryQueryRow[]).map((invoice) => ({
                 ...invoice,
                 client: normalizeClient(invoice.client),
                 refunds: invoice.refunds ?? [],
             }));
+
+            // Auto-flag overdue: any non-paid invoice whose due_date has passed
+            const overdueIds = normalizedInvoices
+                .filter((inv) => inv.status !== 'paid' && inv.status !== 'overdue' && inv.due_date < today)
+                .map((inv) => inv.id);
+
+            if (overdueIds.length > 0) {
+                await supabaseRef.current
+                    .from('invoices')
+                    .update({status: 'overdue'})
+                    .in('id', overdueIds);
+
+                for (const inv of normalizedInvoices) {
+                    if (overdueIds.includes(inv.id)) {
+                        inv.status = 'overdue';
+                    }
+                }
+            }
 
             setInvoices(normalizedInvoices);
         } catch (err: unknown) {
@@ -180,6 +200,54 @@ export function useInvoiceHistory(): UseInvoiceHistoryReturn {
         }
     }, []);
 
+    const updateInvoiceStatus = useCallback(async (invoiceId: string, status: InvoiceStatus) => {
+        try {
+            setError(null);
+
+            const {error: updateError} = await supabaseRef.current
+                .from('invoices')
+                .update({status})
+                .eq('id', invoiceId);
+
+            if (updateError) {
+                throw updateError;
+            }
+
+            // When marking as paid, mark all associated work logs and material items as paid
+            if (status === 'paid') {
+                const invoice = invoices.find((inv) => inv.id === invoiceId);
+                const payload = invoice?.payload;
+
+                if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+                    const items = (payload as {items?: Array<{type: string; id: string}>}).items ?? [];
+                    const workIds = items.filter((i) => i.type === 'work').map((i) => i.id);
+                    const materialIds = items.filter((i) => i.type === 'material').map((i) => i.id);
+
+                    if (workIds.length > 0) {
+                        await supabaseRef.current
+                            .from('work_log')
+                            .update({is_paid: true})
+                            .in('id', workIds);
+                    }
+
+                    if (materialIds.length > 0) {
+                        await supabaseRef.current
+                            .from('material_items')
+                            .update({is_paid: true})
+                            .in('id', materialIds);
+                    }
+                }
+            }
+
+            setInvoices((currentInvoices) => currentInvoices.map((invoice) => (
+                invoice.id === invoiceId ? {...invoice, status} : invoice
+            )));
+        } catch (err: unknown) {
+            setError(getErrorMessage(err));
+            throw err;
+        }
+    }, [invoices]);
+
     return {
         invoices,
         loading,
@@ -189,5 +257,6 @@ export function useInvoiceHistory(): UseInvoiceHistoryReturn {
         saveInvoice,
         deleteInvoice,
         updatePaymentLink,
+        updateInvoiceStatus,
     };
 }

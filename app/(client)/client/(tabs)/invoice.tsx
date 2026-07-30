@@ -28,6 +28,7 @@ import {
     InvoiceFormat,
     InvoiceGenerationOptions,
     printInvoice,
+    sendInvoiceEmail,
 } from '@/lib/invoiceGenerator';
 import {useSnackbar} from '@/lib/SnackbarContext';
 import {useColorScheme} from '@/components/useColorScheme';
@@ -131,7 +132,7 @@ export default function InvoiceTab() {
         }
     }, [materialItems, selectAllMaterials]);
 
-    const handleGenerateInvoice = async (actionType: 'download' | 'print') => {
+    const handleGenerateInvoice = async (actionType: 'download' | 'print' | 'send') => {
         try {
             if (!client || !user || !clientId) {
                 showSnackbar('Missing client or user data', 'error');
@@ -140,6 +141,11 @@ export default function InvoiceTab() {
 
             if (selectedWorkLogIds.size === 0 && selectedMaterialIds.size === 0) {
                 showSnackbar('Please select at least one item to include in the invoice', 'error');
+                return;
+            }
+
+            if (actionType === 'send' && !client.email) {
+                showSnackbar('Client has no email address on file', 'error');
                 return;
             }
 
@@ -221,23 +227,43 @@ export default function InvoiceTab() {
                 }
             }
 
-            // Generate PDF
-            const pdfBlob = await generateInvoicePDF(invoiceOptions);
-
             // Perform action
-            if (actionType === 'download') {
-                await downloadInvoicePDF(
-                    pdfBlob,
-                    invoiceNumber
+            if (actionType === 'send') {
+                const recipientEmail = client.email;
+                if (!recipientEmail) {
+                    showSnackbar('Client has no email address on file', 'error');
+                    return;
+                }
+                const senderName = `${user.first_name} ${user.last_name}`.trim();
+                const result = await sendInvoiceEmail({
+                    invoiceOptions,
+                    recipientEmail,
+                    invoiceNumber,
+                    senderName,
+                });
+                showSnackbar(
+                    result === 'sent'
+                        ? `Invoice sent to ${recipientEmail}`
+                        : `Invoice ready to share with ${recipientEmail}`,
+                    'success'
                 );
-                showSnackbar('Invoice downloaded successfully', 'success');
-            } else if (actionType === 'print') {
-                await printInvoice(pdfBlob);
+            } else {
+                const pdfBlob = await generateInvoicePDF(invoiceOptions);
+
+                if (actionType === 'download') {
+                    await downloadInvoicePDF(
+                        pdfBlob,
+                        invoiceNumber
+                    );
+                    showSnackbar('Invoice downloaded successfully', 'success');
+                } else if (actionType === 'print') {
+                    await printInvoice(pdfBlob);
+                }
             }
 
         } catch (error) {
             console.error('Invoice generation error:', error);
-            showSnackbar(`Failed to generate invoice: ${(error as Error).message}`, 'error');
+            showSnackbar(`Failed to complete invoice action: ${(error as Error).message}`, 'error');
         } finally {
             setIsGenerating(false);
         }
@@ -1290,6 +1316,31 @@ export default function InvoiceTab() {
                                 </>
                             )}
                         </Pressable>
+
+                        {/* Send to Client Button */}
+                        <Pressable
+                            onPress={() => handleGenerateInvoice('send')}
+                            disabled={isGenerating || !client?.email}
+                            className={`flex-1 rounded-lg p-4 flex-row items-center justify-center disabled:opacity-50 ${
+                                client?.email ? 'bg-emerald-600' : 'bg-slate-400'
+                            }`}
+                        >
+                            {isGenerating ? (
+                                <ActivityIndicator color="#fff"/>
+                            ) : (
+                                <>
+                                    <Ionicons
+                                        name="mail"
+                                        size={20}
+                                        color="#fff"
+                                        style={{marginRight: 8}}
+                                    />
+                                    <Text className="text-white font-bold text-base">
+                                        Send
+                                    </Text>
+                                </>
+                            )}
+                        </Pressable>
                     </View>
 
                     {/* Empty State */}
@@ -1311,4 +1362,3 @@ export default function InvoiceTab() {
         </SafeAreaView>
     );
 }
-

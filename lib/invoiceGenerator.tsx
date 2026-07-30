@@ -245,6 +245,50 @@ export async function shareInvoicePDF(pdfBlob: Blob): Promise<void> {
     }
 }
 
+export interface SendInvoiceEmailOptions {
+    invoiceOptions: InvoiceGenerationOptions;
+    recipientEmail: string;
+    invoiceNumber: string;
+    senderName: string;
+}
+
+/**
+ * Send invoice PDF directly to client email via backend.
+ * On mobile, falls back to expo-sharing if the backend call fails or email is not configured.
+ */
+export async function sendInvoiceEmail(options: SendInvoiceEmailOptions): Promise<'sent' | 'shared'> {
+    try {
+        const response = await fetch(`${PDF_API_BASE_URL}/api/send-invoice-email`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(options),
+        });
+
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({})) as { error?: string };
+            throw new Error(errorData.error || `API error: ${response.statusText}`);
+        }
+
+        return 'sent';
+    } catch (error) {
+        if (Platform.OS !== 'web') {
+            const pdfBlob = await generateInvoicePDF(options.invoiceOptions);
+            const base64Data = await blobToBase64(pdfBlob);
+            const base64WithoutPrefix = base64Data.split(',')[1];
+
+            await Sharing.shareAsync(`data:application/pdf;base64,${base64WithoutPrefix}`, {
+                mimeType: 'application/pdf',
+                dialogTitle: `Send invoice to ${options.recipientEmail}`,
+                UTI: 'com.adobe.pdf',
+            });
+            return 'shared';
+        }
+        throw error;
+    }
+}
+
 // ============================================================================
 // UTILITY FUNCTIONS
 // ============================================================================
@@ -268,4 +312,3 @@ export function generateDueDate(invoiceDate: string, days: number = 30): string 
     date.setDate(date.getDate() + days);
     return date.toISOString().split('T')[0];
 }
-

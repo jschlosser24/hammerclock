@@ -449,6 +449,7 @@ export type Database = {
                     hours: number | null
                     id: string
                     is_completed: boolean | null
+                    is_paid: boolean
                     job_type_id: string
                     notes: string | null
                     price: number | null
@@ -462,6 +463,7 @@ export type Database = {
                     hours?: number | null
                     id?: string
                     is_completed?: boolean | null
+                    is_paid?: boolean
                     job_type_id: string
                     notes?: string | null
                     price?: number | null
@@ -475,6 +477,7 @@ export type Database = {
                     hours?: number | null
                     id?: string
                     is_completed?: boolean | null
+                    is_paid?: boolean
                     job_type_id?: string
                     notes?: string | null
                     price?: number | null

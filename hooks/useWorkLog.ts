@@ -22,6 +22,7 @@ export interface WorkLog {
     hours: number | null;
     price: number | null;
     is_completed: boolean;
+    is_paid: boolean;
     notes: string | null;
     created_at: string | null;
     updated_at: string | null;

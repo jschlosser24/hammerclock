@@ -15,6 +15,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import PDFDocument from 'pdfkit';
 import JSZip from 'jszip';
+import nodemailer from 'nodemailer';
 import QRCode from 'qrcode';
 import Stripe from 'stripe';
 
@@ -79,6 +80,13 @@ interface RefundRequest {
     invoiceId: string;
     amount: number;
     reason?: string;
+}
+
+interface SendInvoiceEmailRequest {
+    invoiceOptions: InvoiceGenerationRequest;
+    recipientEmail: string;
+    invoiceNumber: string;
+    senderName: string;
 }
 
 interface StripeCheckoutSessionMetadata {
@@ -173,6 +181,24 @@ function getSupabaseConfig(): { url: string; serviceRoleKey: string } {
 
 function hasSupabaseConfig(): boolean {
     return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+}
+
+function getEmailTransporter() {
+    const host = process.env.SMTP_HOST;
+    const port = parseInt(process.env.SMTP_PORT || '587', 10);
+    const user = process.env.SMTP_USER;
+    const pass = process.env.SMTP_PASS;
+
+    if (!host || !user || !pass) {
+        return null;
+    }
+
+    return nodemailer.createTransport({
+        host,
+        port,
+        secure: port === 465,
+        auth: {user, pass},
+    });
 }
 
 function getCheckoutMetadata(metadata: Stripe.Metadata | null | undefined): StripeCheckoutSessionMetadata {
@@ -1155,6 +1181,51 @@ app.post('/api/refund', async (req: Request, res: Response): Promise<void> => {
         const message = error instanceof Error ? error.message : String(error);
         console.error('Refund failed:', message);
         res.status(500).json({error: `Failed to process refund: ${message}`});
+    }
+});
+
+app.post('/api/send-invoice-email', async (req: Request, res: Response): Promise<void> => {
+    const transporter = getEmailTransporter();
+
+    if (!transporter) {
+        res.status(503).json({error: 'Email is not configured. Set SMTP_HOST, SMTP_USER, and SMTP_PASS environment variables.'});
+        return;
+    }
+
+    try {
+        const {invoiceOptions, recipientEmail, invoiceNumber, senderName}: SendInvoiceEmailRequest = req.body;
+
+        if (!invoiceOptions || !recipientEmail || !invoiceNumber || !senderName) {
+            res.status(400).json({error: 'invoiceOptions, recipientEmail, invoiceNumber, and senderName are required'});
+            return;
+        }
+
+        const pdfBuffer = await generateInvoicePDF(invoiceOptions);
+
+        const from = process.env.SMTP_FROM || process.env.SMTP_USER;
+        const subject = `Invoice ${invoiceNumber} from ${senderName}`;
+        const paymentUrl = invoiceOptions.customerPortalUrl || invoiceOptions.paymentLink;
+        const paymentLine = paymentUrl ? `\nPay online: ${paymentUrl}\n` : '';
+        const body = `Hi ${invoiceOptions.client.first_name},\n\nPlease find your invoice ${invoiceNumber} attached.\n\nTotal Due: $${invoiceOptions.total.toFixed(2)}\nDue Date: ${invoiceOptions.dueDate}\n${paymentLine}\nThank you for your business!\n\n${senderName}`;
+
+        await transporter.sendMail({
+            from,
+            to: recipientEmail,
+            subject,
+            text: body,
+            attachments: [
+                {
+                    filename: `invoice-${invoiceNumber}.pdf`,
+                    content: pdfBuffer,
+                    contentType: 'application/pdf',
+                },
+            ],
+        });
+
+        res.json({success: true});
+    } catch (error) {
+        console.error('Failed to send invoice email:', error);
+        res.status(500).json({error: `Failed to send email: ${(error as Error).message}`});
     }
 });
 

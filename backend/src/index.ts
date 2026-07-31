@@ -1204,7 +1204,9 @@ app.post('/api/send-invoice-email', async (req: Request, res: Response): Promise
 
         const from = process.env.SMTP_FROM || process.env.SMTP_USER;
         const subject = `Invoice ${invoiceNumber} from ${senderName}`;
-        const body = `Hi ${invoiceOptions.client.first_name},\n\nPlease find your invoice ${invoiceNumber} attached.\n\nTotal Due: $${invoiceOptions.total.toFixed(2)}\nDue Date: ${invoiceOptions.dueDate}\n\nThank you for your business!\n\n${senderName}`;
+        const paymentUrl = invoiceOptions.customerPortalUrl || invoiceOptions.paymentLink;
+        const paymentLine = paymentUrl ? `\nPay online: ${paymentUrl}\n` : '';
+        const body = `Hi ${invoiceOptions.client.first_name},\n\nPlease find your invoice ${invoiceNumber} attached.\n\nTotal Due: $${invoiceOptions.total.toFixed(2)}\nDue Date: ${invoiceOptions.dueDate}\n${paymentLine}\nThank you for your business!\n\n${senderName}`;
 
         await transporter.sendMail({
             from,

@@ -60,6 +60,21 @@ See **`docs/YOUTRACK_WORKFLOW.md`** for full setup instructions.
 - Prefer reusable hooks/components over duplicated logic.
 - Add or update docs when behavior, setup, or API contracts change.
 
+### ⚠️ Individual Client Page Parity Rule
+
+**Any feature added to the global/bulk pages MUST also be applied to the individual client pages.**
+
+The app has two parallel surfaces for every core feature:
+
+| Global/Bulk surface | Individual client surface |
+|---|---|
+| `app/(tabs)/(work)/tracking.tsx` | `app/(client)/client/(tabs)/work.tsx` |
+| `app/(tabs)/(invoices)/bulk-invoice.tsx` | `app/(client)/client/(tabs)/invoice.tsx` |
+| `app/(tabs)/(invoices)/history.tsx` | `app/(client)/client/(tabs)/history.tsx` |
+| `app/(tabs)/(work)/itemized.tsx` | `app/(client)/client/(tabs)/itemized.tsx` |
+
+When implementing a story, always check both surfaces and keep them in sync. The individual client tabs are pre-scoped to a single client but must expose the same fields, controls, and logic as their global counterparts.
+
 ---
 
 ## 1) Lead Product Engineer Agent

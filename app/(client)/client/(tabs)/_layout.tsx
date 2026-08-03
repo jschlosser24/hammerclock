@@ -115,6 +115,17 @@ export default function ClientLayout() {
                         } : null,
                     }}
                 />
+                <Tabs.Screen
+                    name="history"
+                    options={{
+                        title: 'History',
+                        tabBarIcon: ({color}) => <Ionicons name="time" size={24} color={color}/>,
+                        href: id ? {
+                            pathname: '/(client)/client/(tabs)/history',
+                            params: {id}
+                        } : null,
+                    }}
+                />
             </Tabs>
         </SafeAreaView>
     );

@@ -1210,52 +1210,54 @@ export default function BulkInvoiceTab() {
 
                                             return (
                                                 <View key={clientId} className="gap-1">
-                                                    <Text className="font-semibold text-foreground dark:text-foreground-dark">
-                                                        {clientData.client.first_name} {clientData.client.last_name}
-                                                    </Text>
-                                                    <View className="flex-row items-center gap-2">
-                                                        <Text className="flex-1 text-xs text-muted dark:text-muted-dark">
-                                                            {isManualTax
-                                                                ? 'Custom override applied.'
-                                                                : 'Auto-filled from job type and client tax rates.'}
+                                                    <View className="flex-row items-center justify-between">
+                                                        <Text className="font-semibold text-foreground dark:text-foreground-dark">
+                                                            {clientData.client.first_name} {clientData.client.last_name}
                                                         </Text>
-                                                        <Pressable
-                                                            onPress={() => {
-                                                                setManualTaxByClient((previous) => ({
-                                                                    ...previous,
-                                                                    [clientId]: false,
-                                                                }));
-                                                                setTaxPercentByClient((previous) => ({
-                                                                    ...previous,
-                                                                    [clientId]: defaultTaxPercent,
-                                                                }));
-                                                            }}
-                                                            className="px-2 py-1 bg-muted/20 rounded active:opacity-70"
-                                                        >
-                                                            <Text className="text-xs text-muted dark:text-muted-dark font-semibold">
-                                                                Reset
-                                                            </Text>
-                                                        </Pressable>
-                                                        <View className="flex-row items-center gap-1 w-24">
-                                                            <TextInput
-                                                                value={taxPercentByClient[clientId] ?? defaultTaxPercent}
-                                                                onChangeText={(text) => {
+                                                        <View className="flex-row items-center gap-2">
+                                                            <Pressable
+                                                                onPress={() => {
                                                                     setManualTaxByClient((previous) => ({
                                                                         ...previous,
-                                                                        [clientId]: true,
+                                                                        [clientId]: false,
                                                                     }));
                                                                     setTaxPercentByClient((previous) => ({
                                                                         ...previous,
-                                                                        [clientId]: sanitizeTaxRateInput(text),
+                                                                        [clientId]: defaultTaxPercent,
                                                                     }));
                                                                 }}
-                                                                placeholder="0.00"
-                                                                keyboardType="decimal-pad"
-                                                                className="flex-1 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded border border-border dark:border-border-dark px-3 py-2 text-right"
-                                                            />
-                                                            <Text className="text-foreground dark:text-foreground-dark font-semibold">%</Text>
+                                                                className="px-2 py-1 bg-muted/20 rounded active:opacity-70"
+                                                            >
+                                                                <Text className="text-xs text-muted dark:text-muted-dark font-semibold">
+                                                                    Reset
+                                                                </Text>
+                                                            </Pressable>
+                                                            <View className="flex-row items-center gap-1 w-24">
+                                                                <TextInput
+                                                                    value={taxPercentByClient[clientId] ?? defaultTaxPercent}
+                                                                    onChangeText={(text) => {
+                                                                        setManualTaxByClient((previous) => ({
+                                                                            ...previous,
+                                                                            [clientId]: true,
+                                                                        }));
+                                                                        setTaxPercentByClient((previous) => ({
+                                                                            ...previous,
+                                                                            [clientId]: sanitizeTaxRateInput(text),
+                                                                        }));
+                                                                    }}
+                                                                    placeholder="0.00"
+                                                                    keyboardType="decimal-pad"
+                                                                    className="flex-1 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded border border-border dark:border-border-dark px-3 py-2 text-right"
+                                                                />
+                                                                <Text className="text-foreground dark:text-foreground-dark font-semibold">%</Text>
+                                                            </View>
                                                         </View>
                                                     </View>
+                                                    <Text className="text-xs text-muted dark:text-muted-dark">
+                                                        {isManualTax
+                                                            ? 'Custom override applied.'
+                                                            : 'Auto-filled from job type and client tax rates.'}
+                                                    </Text>
                                                 </View>
                                             );
                                         })}

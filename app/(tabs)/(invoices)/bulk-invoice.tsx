@@ -961,10 +961,10 @@ export default function BulkInvoiceTab() {
                                         <Text className="font-semibold text-black text-xs w-10 text-right">
                                             Qty
                                         </Text>
-                                        <Text className="font-semibold text-black text-xs w-32 text-right ml-1">
+                                        <Text className="font-semibold text-black text-xs w-14 text-right ml-1">
                                             Price
                                         </Text>
-                                        <Text className="font-semibold text-black text-xs w-32 text-right ml-1 px-2">
+                                        <Text className="font-semibold text-black text-xs w-14 text-right ml-1 px-2">
                                             Total
                                         </Text>
                                     </View>
@@ -978,10 +978,10 @@ export default function BulkInvoiceTab() {
                                         <Text className="text-muted dark:text-muted-dark w-10 text-right">
                                             1
                                         </Text>
-                                        <Text className="text-muted dark:text-muted-dark w-32 text-right ml-1">
+                                        <Text className="text-muted dark:text-muted-dark w-14 text-right ml-1">
                                             $100.00
                                         </Text>
-                                        <Text className="text-muted dark:text-muted-dark w-32 text-right ml-1">
+                                        <Text className="text-muted dark:text-muted-dark w-14 text-right ml-1">
                                             $100.00
                                         </Text>
                                     </View>
@@ -1019,10 +1019,10 @@ export default function BulkInvoiceTab() {
                                         <Text className="font-semibold text-black text-xs w-10 text-right">
                                             Qty
                                         </Text>
-                                        <Text className="font-semibold text-black text-xs w-32 text-right ml-1">
+                                        <Text className="font-semibold text-black text-xs w-14 text-right ml-1">
                                             Price
                                         </Text>
-                                        <Text className="font-semibold text-black text-xs w-32 text-right ml-1 px-2">
+                                        <Text className="font-semibold text-black text-xs w-14 text-right ml-1 px-2">
                                             Total
                                         </Text>
                                     </View>
@@ -1036,10 +1036,10 @@ export default function BulkInvoiceTab() {
                                         <Text className="text-muted dark:text-muted-dark w-10 text-right">
                                             2
                                         </Text>
-                                        <Text className="text-muted dark:text-muted-dark w-32 text-right ml-1">
+                                        <Text className="text-muted dark:text-muted-dark w-14 text-right ml-1">
                                             $25.00
                                         </Text>
-                                        <Text className="text-muted dark:text-muted-dark w-32 text-right ml-1">
+                                        <Text className="text-muted dark:text-muted-dark w-14 text-right ml-1">
                                             $50.00
                                         </Text>
                                     </View>

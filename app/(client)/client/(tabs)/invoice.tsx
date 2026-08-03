@@ -160,7 +160,14 @@ export default function InvoiceTab() {
 
             const subtotal = selectedItems.reduce((sum, item) => sum + item.total, 0);
             const taxAmount = subtotal * (parseFloat(taxPercent) || 0) / 100;
-            const total = subtotal + taxAmount;
+            const workLogPartialPayments: Record<string, number> = {};
+            workLogs.forEach((log) => {
+                if (selectedWorkLogIds.has(log.id) && log.paid_amount != null && log.paid_amount > 0) {
+                    workLogPartialPayments[log.id] = log.paid_amount;
+                }
+            });
+            const totalWorkLogDeposits = Object.values(workLogPartialPayments).reduce((sum, v) => sum + v, 0);
+            const total = Math.max(0, subtotal + taxAmount - totalWorkLogDeposits);
 
             // Generate invoice metadata
             const invoiceNumber = generateInvoiceNumber(client.last_name + client.first_name, endDate);
@@ -176,6 +183,7 @@ export default function InvoiceTab() {
                 dueDate: dueDate,
                 format: selectedFormat,
                 materialPartialPayments: Object.keys(materialPartialPayments).length > 0 ? materialPartialPayments : undefined,
+                workLogPartialPayments: Object.keys(workLogPartialPayments).length > 0 ? workLogPartialPayments : undefined,
             };
 
             let invoiceOptions = baseInvoiceOptions;
@@ -284,7 +292,14 @@ export default function InvoiceTab() {
     );
     const selectedSubtotal = selectedItems.reduce((sum, item) => sum + item.total, 0);
     const selectedTaxAmount = selectedSubtotal * (parseFloat(taxPercent) || 0) / 100;
-    const selectedTotal = selectedSubtotal + selectedTaxAmount;
+    const workLogPartialPayments: Record<string, number> = {};
+    workLogs.forEach((log) => {
+        if (selectedWorkLogIds.has(log.id) && log.paid_amount != null && log.paid_amount > 0) {
+            workLogPartialPayments[log.id] = log.paid_amount;
+        }
+    });
+    const totalWorkLogDeposits = Object.values(workLogPartialPayments).reduce((sum, v) => sum + v, 0);
+    const selectedTotal = Math.max(0, selectedSubtotal + selectedTaxAmount - totalWorkLogDeposits);
 
 
     return (
@@ -1257,10 +1272,20 @@ export default function InvoiceTab() {
                                     </Text>
                                 </View>
                             )}
+                            {totalWorkLogDeposits > 0 && (
+                                <View className="flex-row justify-between items-center mb-2">
+                                    <Text className="text-sm text-green-600 dark:text-green-400">
+                                        Deposits Received:
+                                    </Text>
+                                    <Text className="font-semibold text-green-600 dark:text-green-400">
+                                        -${totalWorkLogDeposits.toFixed(2)}
+                                    </Text>
+                                </View>
+                            )}
                             <View
                                 className="flex-row justify-between items-center border-t border-border dark:border-border-dark pt-2">
                                 <Text className="text-lg font-bold text-foreground dark:text-foreground-dark">
-                                    Total:
+                                    {totalWorkLogDeposits > 0 ? 'Balance Due:' : 'Total:'}
                                 </Text>
                                 <Text className="text-lg font-bold text-primary">
                                     ${selectedTotal.toFixed(2)}

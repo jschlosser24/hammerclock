@@ -21,6 +21,7 @@ import {useSnackbar} from '@/lib/SnackbarContext';
 import {Footer} from "@/components/Footer";
 import {Client} from '@/lib/types';
 import {Ionicons} from '@expo/vector-icons';
+import {formatTaxPercent, parseNumericValue, sanitizeTaxRateInput} from '@/lib/taxUtils';
 
 
 // Format phone number to (XXX) XXX-XXXX format
@@ -49,6 +50,7 @@ export default function Profile() {
     const [formData, setFormData] = useState<Partial<Client> | null>(null);
     const [editingOverrideId, setEditingOverrideId] = useState<string | null>(null);
     const [editingPrices, setEditingPrices] = useState<{ [jobTypeId: string]: string }>({});
+    const [editingTaxRates, setEditingTaxRates] = useState<{ [jobTypeId: string]: string }>({});
 
     useEffect(() => {
         // Wait for Supabase client to be ready before fetching
@@ -69,10 +71,13 @@ export default function Profile() {
     // Initialize editing prices with current overrides
     useEffect(() => {
         const priceMap: { [jobTypeId: string]: string } = {};
+        const taxRateMap: { [jobTypeId: string]: string } = {};
         overrides.forEach((override) => {
             priceMap[override.job_type_id] = override.price;
+            taxRateMap[override.job_type_id] = override.tax_rate != null ? formatTaxPercent(override.tax_rate) : '';
         });
         setEditingPrices(priceMap);
+        setEditingTaxRates(taxRateMap);
     }, [overrides]);
 
     const handleSave = async () => {
@@ -131,9 +136,14 @@ export default function Profile() {
                 showSnackbar('Please enter a valid price', 'warning');
                 return;
             }
-            await upsertOverride(id, jobTypeId, price);
+            const taxRate = parseNumericValue(editingTaxRates[jobTypeId]);
+            if (taxRate != null && (taxRate < 0 || taxRate > 100)) {
+                showSnackbar('Tax rate must be between 0 and 100', 'warning');
+                return;
+            }
+            await upsertOverride(id, jobTypeId, price, taxRate ?? null);
             setEditingOverrideId(null);
-            showSnackbar('Job type price override saved!', 'success');
+            showSnackbar('Job type override saved!', 'success');
         } catch (err: any) {
             showSnackbar(`Error: ${err.message}`, 'error');
         } finally {
@@ -194,6 +204,10 @@ export default function Profile() {
         }
 
         setEditingPrices({...editingPrices, [jobTypeId]: cleaned});
+    };
+
+    const handleTaxRateChange = (jobTypeId: string, text: string) => {
+        setEditingTaxRates({...editingTaxRates, [jobTypeId]: sanitizeTaxRateInput(text)});
     };
 
     if (loading) {
@@ -481,9 +495,11 @@ export default function Profile() {
                                         const override = overrides.find((o) => o.job_type_id === jobType.id);
                                         const isEditing = editingOverrideId === jobType.id;
                                         const currentPrice = editingPrices[jobType.id] || override?.price || '';
+                                        const currentTaxRate = editingTaxRates[jobType.id] || '';
                                         const defaultPrice = (typeof jobType.default_price === 'string'
                                             ? parseFloat(jobType.default_price)
                                             : jobType.default_price).toFixed(2);
+                                        const defaultTaxRate = formatTaxPercent(jobType.tax_rate ?? 0);
 
                                         return (
                                             <View
@@ -508,10 +524,16 @@ export default function Profile() {
                                                         Default:
                                                         ${defaultPrice} {(jobType.payment_type?.trim() || '').toLowerCase() === 'hourly' ? '/hour' : 'One-Time'}
                                                     </Text>
+                                                    <Text className="text-sm text-muted-foreground dark:text-muted-foreground-dark">
+                                                        Tax: {defaultTaxRate}%
+                                                    </Text>
                                                     {override && (
                                                         <View className="flex-row items-center gap-2">
                                                             <Text className="text-sm font-semibold text-blue-500">
                                                                 Custom: ${parseFloat(override.price).toFixed(2)}
+                                                            </Text>
+                                                            <Text className="text-sm font-semibold text-blue-500">
+                                                                Tax: {formatTaxPercent(override.tax_rate ?? jobType.tax_rate ?? 0)}%
                                                             </Text>
                                                             <Text
                                                                 className={`text-sm font-semibold ${(jobType.payment_type?.trim() || '').toLowerCase() === 'hourly' ? 'text-blue-500' : 'text-primary'}`}>
@@ -521,44 +543,65 @@ export default function Profile() {
                                                     )}
                                                 </View>
                                                 {isEditing ? (
-                                                    <View className="flex-row gap-2">
-                                                        <View className="flex-1">
-                                                            <TextInput
-                                                                placeholder="Enter price"
-                                                                placeholderTextColor="#9ca3af"
-                                                                keyboardType="decimal-pad"
-                                                                className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
-                                                                value={currentPrice}
-                                                                onChangeText={(text) =>
-                                                                    handlePriceChange(jobType.id, text)
-                                                                }
-                                                                editable={!saving}
-                                                            />
+                                                    <View className="gap-2">
+                                                        <View className="flex-row gap-2">
+                                                            <View className="flex-1">
+                                                                <TextInput
+                                                                    placeholder="Enter price"
+                                                                    placeholderTextColor="#9ca3af"
+                                                                    keyboardType="decimal-pad"
+                                                                    className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
+                                                                    value={currentPrice}
+                                                                    onChangeText={(text) =>
+                                                                        handlePriceChange(jobType.id, text)
+                                                                    }
+                                                                    editable={!saving}
+                                                                />
+                                                            </View>
+                                                            <View className="w-32">
+                                                                <TextInput
+                                                                    placeholder="Tax %"
+                                                                    placeholderTextColor="#9ca3af"
+                                                                    keyboardType="decimal-pad"
+                                                                    className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
+                                                                    value={currentTaxRate}
+                                                                    onChangeText={(text) =>
+                                                                        handleTaxRateChange(jobType.id, text)
+                                                                    }
+                                                                    editable={!saving}
+                                                                />
+                                                            </View>
                                                         </View>
-                                                        <Pressable
-                                                            onPress={() => handleSaveOverride(jobType.id)}
-                                                            className={`px-3 py-2 rounded-lg bg-green-500 active:opacity-80 ${saving || !currentPrice.trim() ? 'opacity-50' : ''}`}
-                                                            disabled={saving}
-                                                        >
-                                                            <Ionicons name="checkmark" size={20} color="#f1f5f9"/>
-                                                        </Pressable>
-                                                        <Pressable
-                                                            onPress={() => {
-                                                                setEditingOverrideId(null);
-                                                                setEditingPrices({
-                                                                    ...editingPrices,
-                                                                    [jobType.id]: override?.price || '',
-                                                                });
-                                                            }}
-                                                            className={`px-3 py-2 rounded-lg bg-gray-500/20 active:opacity-80 ${saving || !currentPrice.trim() ? 'opacity-50' : ''}`}
-                                                            disabled={saving}
-                                                        >
-                                                            <Ionicons
-                                                                name="close"
-                                                                size={20}
-                                                                color="#f1f5f9"
-                                                            />
-                                                        </Pressable>
+                                                        <View className="flex-row gap-2">
+                                                            <Pressable
+                                                                onPress={() => handleSaveOverride(jobType.id)}
+                                                                className={`px-3 py-2 rounded-lg bg-green-500 active:opacity-80 ${saving || !currentPrice.trim() ? 'opacity-50' : ''}`}
+                                                                disabled={saving}
+                                                            >
+                                                                <Ionicons name="checkmark" size={20} color="#f1f5f9"/>
+                                                            </Pressable>
+                                                            <Pressable
+                                                                onPress={() => {
+                                                                    setEditingOverrideId(null);
+                                                                    setEditingPrices({
+                                                                        ...editingPrices,
+                                                                        [jobType.id]: override?.price || '',
+                                                                    });
+                                                                    setEditingTaxRates({
+                                                                        ...editingTaxRates,
+                                                                        [jobType.id]: override?.tax_rate != null ? formatTaxPercent(override.tax_rate) : '',
+                                                                    });
+                                                                }}
+                                                                className={`px-3 py-2 rounded-lg bg-gray-500/20 active:opacity-80 ${saving || !currentPrice.trim() ? 'opacity-50' : ''}`}
+                                                                disabled={saving}
+                                                            >
+                                                                <Ionicons
+                                                                    name="close"
+                                                                    size={20}
+                                                                    color="#f1f5f9"
+                                                                />
+                                                            </Pressable>
+                                                        </View>
                                                     </View>
                                                 ) : (
                                                     <View className="flex-row gap-2">
@@ -569,6 +612,12 @@ export default function Profile() {
                                                                     setEditingPrices({
                                                                         ...editingPrices,
                                                                         [jobType.id]: override?.price || '',
+                                                                    });
+                                                                }
+                                                                if (!(jobType.id in editingTaxRates)) {
+                                                                    setEditingTaxRates({
+                                                                        ...editingTaxRates,
+                                                                        [jobType.id]: override?.tax_rate != null ? formatTaxPercent(override.tax_rate) : '',
                                                                     });
                                                                 }
                                                             }}
@@ -608,4 +657,3 @@ export default function Profile() {
         </SafeAreaView>
     );
 }
-

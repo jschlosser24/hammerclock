@@ -13,9 +13,10 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {useSupabaseClient} from '@/lib/useSupabaseClient';
 import {ClientJobType, JobType, MaterialItem, WorkLog} from '@/lib/types';
+import {resolveTaxRate} from '@/lib/taxUtils';
 
 export interface InvoiceWorkLog extends WorkLog {
-    job_type?: JobType;
+    job_type?: JobType | null;
 }
 
 export interface InvoiceItem {
@@ -25,6 +26,7 @@ export interface InvoiceItem {
     quantity: number;
     unit_price: number;
     total: number;
+    tax_rate: number;
 }
 
 interface UseInvoiceReturn {
@@ -153,6 +155,7 @@ export function useInvoice(): UseInvoiceReturn {
                         quantity,
                         unit_price: unitPrice,
                         total: quantity * unitPrice,
+                        tax_rate: resolveTaxRate(log.job_type.tax_rate, clientJobType?.tax_rate),
                     });
                 }
             });
@@ -166,6 +169,7 @@ export function useInvoice(): UseInvoiceReturn {
                     quantity: material.quantity,
                     unit_price: material.unit_price,
                     total: material.quantity * material.unit_price,
+                    tax_rate: 0,
                 });
             });
 
@@ -185,4 +189,3 @@ export function useInvoice(): UseInvoiceReturn {
         getInvoiceItems,
     };
 }
-

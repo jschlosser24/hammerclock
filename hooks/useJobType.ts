@@ -20,6 +20,7 @@ export interface JobType {
     name: string;
     default_price: string;
     payment_type: string;
+    tax_rate: number | null;
     created_at: string | null;
     updated_at: string | null;
 }
@@ -29,6 +30,7 @@ export interface JobTypeInsert {
     name: string;
     default_price: string;
     payment_type?: string;
+    tax_rate?: number | null;
     created_at?: string;
     updated_at?: string;
 }
@@ -37,6 +39,7 @@ interface JobTypeUpdate {
     name?: string;
     default_price?: string;
     payment_type?: string;
+    tax_rate?: number | null;
     updated_at?: string;
 }
 
@@ -162,6 +165,5 @@ export function useJobType(): UseJobTypeReturn {
         deleteJobType,
     };
 }
-
 
 

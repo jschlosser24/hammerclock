@@ -18,10 +18,16 @@ export type ClientInsert = Database['public']['Tables']['client']['Insert'];
 export type ClientUpdate = Database['public']['Tables']['client']['Update'];
 
 // Job type
-export type JobType = Database['public']['Tables']['job_type']['Row'];
+type JobTypeRow = Database['public']['Tables']['job_type']['Row'];
+export type JobType = Omit<JobTypeRow, 'tax_rate'> & {
+    tax_rate?: number | null;
+};
 
 // Client job type
-export type ClientJobType = Database['public']['Tables']['client_job_type']['Row'];
+type ClientJobTypeRow = Database['public']['Tables']['client_job_type']['Row'];
+export type ClientJobType = Omit<ClientJobTypeRow, 'tax_rate'> & {
+    tax_rate?: number | null;
+};
 
 // Work log
 export type WorkLog = Database['public']['Tables']['work_log']['Row'];

@@ -23,6 +23,7 @@ export interface InvoiceGenerationOptions {
     items: InvoiceItem[];
     subtotal: number;
     taxPercent: number;
+    taxAmount?: number;
     total: number;
     invoiceNumber: string;
     invoiceDate: string;

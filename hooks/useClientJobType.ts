@@ -19,6 +19,7 @@ export interface ClientJobType {
     job_type_id: string;
     price: string;
     payment_type: string | null;
+    tax_rate: number | null;
     created_at: string | null;
     updated_at: string | null;
 }
@@ -28,11 +29,13 @@ export interface ClientJobTypeInsert {
     job_type_id: string;
     price: string;
     payment_type?: string | null;
+    tax_rate?: number | null;
 }
 
 interface ClientJobTypeUpdate {
     price?: string;
     payment_type?: string | null;
+    tax_rate?: number | null;
     updated_at?: string;
 }
 
@@ -42,7 +45,7 @@ interface UseClientJobTypeReturn {
     error: string | null;
     isReady: boolean;
     fetchOverrides: (clientId: string) => Promise<void>;
-    upsertOverride: (clientId: string, jobTypeId: string, price: string) => Promise<void>;
+    upsertOverride: (clientId: string, jobTypeId: string, price: string, taxRate?: number | null) => Promise<void>;
     deleteOverride: (overrideId: string) => Promise<void>;
 }
 
@@ -79,7 +82,7 @@ export function useClientJobType(): UseClientJobTypeReturn {
     }, [supabase]);
 
     const upsertOverride = useCallback(
-        async (clientId: string, jobTypeId: string, price: string) => {
+        async (clientId: string, jobTypeId: string, price: string, taxRate?: number | null) => {
             try {
                 // First check if an override exists for this combo
                 const {data: existing, error: selectError} = await supabase
@@ -99,6 +102,7 @@ export function useClientJobType(): UseClientJobTypeReturn {
                         .from('client_job_type')
                         .update({
                             price: price,
+                            tax_rate: taxRate ?? null,
                             updated_at: new Date().toISOString(),
                         })
                         .eq('id', existing.id);
@@ -113,6 +117,7 @@ export function useClientJobType(): UseClientJobTypeReturn {
                                 client_id: clientId,
                                 job_type_id: jobTypeId,
                                 price: price,
+                                tax_rate: taxRate ?? null,
                                 created_at: new Date().toISOString(),
                                 updated_at: new Date().toISOString(),
                             },
@@ -158,4 +163,3 @@ export function useClientJobType(): UseClientJobTypeReturn {
         deleteOverride,
     };
 }
-

@@ -32,6 +32,7 @@ import {useBulkInvoiceSelection} from '@/hooks/useBulkInvoiceSelection';
 import {BulkInvoiceClientCard} from '@/components/invoice/BulkInvoiceClientCard';
 import {useSupabaseClient} from '@/lib/useSupabaseClient';
 import {InvoiceInsert} from '@/lib/types';
+import {calculateResolvedTaxSummary, calculateTaxAmount, formatTaxPercent, parseNumericValue, sanitizeTaxRateInput} from '@/lib/taxUtils';
 
 const APP_BASE_URL = process.env.EXPO_PUBLIC_APP_URL || 'http://localhost:8081';
 
@@ -92,7 +93,8 @@ export default function BulkInvoiceTab() {
     const [showStartDatePicker, setShowStartDatePicker] = useState(false);
     const [showEndDatePicker, setShowEndDatePicker] = useState(false);
     const [showDueDatePicker, setShowDueDatePicker] = useState(false);
-    const [taxPercent, setTaxPercent] = useState('0.00');
+    const [taxPercentByClient, setTaxPercentByClient] = useState<Record<string, string>>({});
+    const [manualTaxByClient, setManualTaxByClient] = useState<Record<string, boolean>>({});
     const [materialPartialPaymentsByClient, setMaterialPartialPaymentsByClient] = useState<{
         [clientId: string]: { [materialId: string]: number }
     }>({});
@@ -108,6 +110,30 @@ export default function BulkInvoiceTab() {
         if (!bulkInvoiceReady) return;
         fetchAllClientsData(startDate, endDate);
     }, [startDate, endDate, bulkInvoiceReady, fetchAllClientsData]);
+
+    useEffect(() => {
+        setTaxPercentByClient((previous) => {
+            const next = {...previous};
+
+            clientInvoiceData.forEach((clientData, clientId) => {
+                const clientItems = selectedItemsByClient.get(clientId);
+                const selectedItems = clientData.invoiceItems.filter(
+                    (item) =>
+                        (item.type === 'work' && clientItems?.workLogIds.has(item.id)) ||
+                        (item.type === 'material' && clientItems?.materialIds.has(item.id))
+                );
+                const defaultTaxPercent = formatTaxPercent(calculateResolvedTaxSummary(selectedItems).effectiveTaxPercent);
+
+                if (!manualTaxByClient[clientId]) {
+                    next[clientId] = defaultTaxPercent;
+                } else if (!(clientId in next)) {
+                    next[clientId] = defaultTaxPercent;
+                }
+            });
+
+            return next;
+        });
+    }, [clientInvoiceData, manualTaxByClient, selectedItemsByClient]);
 
     const handleGenerateAndDownloadZip = async () => {
         try {
@@ -157,7 +183,14 @@ export default function BulkInvoiceTab() {
                     const totalWorkLogDeposits = Object.values(workLogPartialPayments).reduce((sum, v) => sum + v, 0);
 
                     const subtotal = selectedItems.reduce((sum, item) => sum + item.total, 0);
-                    const taxAmount = subtotal * (parseFloat(taxPercent) || 0) / 100;
+                    const defaultTaxSummary = calculateResolvedTaxSummary(selectedItems);
+                    const isManualTax = manualTaxByClient[clientId] ?? false;
+                    const clientTaxPercent = isManualTax
+                        ? parseNumericValue(taxPercentByClient[clientId]) ?? 0
+                        : defaultTaxSummary.effectiveTaxPercent;
+                    const taxAmount = isManualTax
+                        ? calculateTaxAmount(subtotal, clientTaxPercent)
+                        : defaultTaxSummary.taxAmount;
                     const total = Math.max(0, subtotal + taxAmount - totalWorkLogDeposits);
 
                     // Generate invoice metadata
@@ -171,7 +204,8 @@ export default function BulkInvoiceTab() {
                         user,
                         items: selectedItems,
                         subtotal,
-                        taxPercent: parseFloat(taxPercent) || 0,
+                        taxPercent: clientTaxPercent,
+                        taxAmount,
                         total,
                         invoiceNumber,
                         invoiceDate: endDate,
@@ -1146,41 +1180,91 @@ export default function BulkInvoiceTab() {
                     {/* Action Button */}
                     {!loading && clients.length > 0 && (
                         <>
-                            {/* Tax Input */}
+                            {/* Tax Inputs */}
                             <View className="bg-card dark:bg-card-dark rounded-lg p-4 mb-4">
-                                <View className="flex-row justify-between items-center mb-3">
-                                    <Text className="text-sm text-muted dark:text-muted-dark font-semibold">
-                                        Tax
+                                <Text className="text-sm text-muted dark:text-muted-dark font-semibold mb-3">
+                                    Tax Rates
+                                </Text>
+                                {Array.from(selectedClientIds).length === 0 ? (
+                                    <Text className="text-sm text-muted dark:text-muted-dark">
+                                        Select clients to review their auto-filled tax rates.
                                     </Text>
-                                    <View className="flex-row items-center gap-2 w-1/3">
-                                        <Pressable
-                                            onPress={() => setTaxPercent('0.00')}
-                                            className="px-2 py-1 bg-muted/20 rounded active:opacity-70"
-                                        >
-                                            <Text
-                                                className="text-xs text-muted dark:text-muted-dark font-semibold">Reset</Text>
-                                        </Pressable>
-                                        <TextInput
-                                            value={taxPercent}
-                                            onChangeText={(text) => {
-                                                // Allow only numbers and one decimal point, limit to 2 decimal places
-                                                const cleaned = text.replace(/[^0-9.]/g, '');
-                                                const parts = cleaned.split('.');
-                                                if (parts.length <= 2) {
-                                                    const formatted = parts.length === 2
-                                                        ? parts[0] + '.' + parts[1].substring(0, 2)
-                                                        : parts[0];
-                                                    setTaxPercent(formatted === '' ? '0' : formatted);
-                                                }
-                                            }}
-                                            placeholder="0.00"
-                                            keyboardType="decimal-pad"
-                                            className="flex-1 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded border border-border dark:border-border-dark px-3 py-2 text-right"
-                                        />
-                                        <Text
-                                            className="text-foreground dark:text-foreground-dark font-semibold ml-1">%</Text>
+                                ) : (
+                                    <View className="gap-3">
+                                        {Array.from(selectedClientIds).map((clientId) => {
+                                            const clientData = clientInvoiceData.get(clientId);
+                                            if (!clientData) {
+                                                return null;
+                                            }
+
+                                            const clientItems = selectedItemsByClient.get(clientId);
+                                            const selectedItems = clientData.invoiceItems.filter(
+                                                (item) =>
+                                                    (item.type === 'work' && clientItems?.workLogIds.has(item.id)) ||
+                                                    (item.type === 'material' && clientItems?.materialIds.has(item.id))
+                                            );
+                                            const defaultTaxPercent = formatTaxPercent(
+                                                calculateResolvedTaxSummary(selectedItems).effectiveTaxPercent
+                                            );
+                                            const isManualTax = manualTaxByClient[clientId] ?? false;
+
+                                            return (
+                                                <View
+                                                    key={clientId}
+                                                    className="flex-row items-center gap-3"
+                                                >
+                                                    <View className="flex-1">
+                                                        <Text className="font-semibold text-foreground dark:text-foreground-dark">
+                                                            {clientData.client.first_name} {clientData.client.last_name}
+                                                        </Text>
+                                                        <Text className="text-xs text-muted dark:text-muted-dark">
+                                                            {isManualTax
+                                                                ? 'Custom override applied.'
+                                                                : 'Auto-filled from selected job type and client tax rates.'}
+                                                        </Text>
+                                                    </View>
+                                                    <Pressable
+                                                        onPress={() => {
+                                                            setManualTaxByClient((previous) => ({
+                                                                ...previous,
+                                                                [clientId]: false,
+                                                            }));
+                                                            setTaxPercentByClient((previous) => ({
+                                                                ...previous,
+                                                                [clientId]: defaultTaxPercent,
+                                                            }));
+                                                        }}
+                                                        className="px-2 py-1 bg-muted/20 rounded active:opacity-70"
+                                                    >
+                                                        <Text className="text-xs text-muted dark:text-muted-dark font-semibold">
+                                                            Reset
+                                                        </Text>
+                                                    </Pressable>
+                                                    <View className="flex-row items-center gap-2 w-32">
+                                                        <TextInput
+                                                            value={taxPercentByClient[clientId] ?? defaultTaxPercent}
+                                                            onChangeText={(text) => {
+                                                                setManualTaxByClient((previous) => ({
+                                                                    ...previous,
+                                                                    [clientId]: true,
+                                                                }));
+                                                                setTaxPercentByClient((previous) => ({
+                                                                    ...previous,
+                                                                    [clientId]: sanitizeTaxRateInput(text),
+                                                                }));
+                                                            }}
+                                                            placeholder="0.00"
+                                                            keyboardType="decimal-pad"
+                                                            className="flex-1 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded border border-border dark:border-border-dark px-3 py-2 text-right"
+                                                        />
+                                                        <Text
+                                                            className="text-foreground dark:text-foreground-dark font-semibold">%</Text>
+                                                    </View>
+                                                </View>
+                                            );
+                                        })}
                                     </View>
-                                </View>
+                                )}
                             </View>
 
                             {selectedClientIds.size === 0 && (

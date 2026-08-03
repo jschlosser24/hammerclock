@@ -85,6 +85,7 @@ export type Database = {
                     job_type_id: string
                     payment_type: string | null
                     price: string
+                    tax_rate: number | null
                     updated_at: string | null
                 }
                 Insert: {
@@ -94,6 +95,7 @@ export type Database = {
                     job_type_id: string
                     payment_type?: string | null
                     price: string
+                    tax_rate?: number | null
                     updated_at?: string | null
                 }
                 Update: {
@@ -103,6 +105,7 @@ export type Database = {
                     job_type_id?: string
                     payment_type?: string | null
                     price?: string
+                    tax_rate?: number | null
                     updated_at?: string | null
                 }
                 Relationships: [
@@ -324,6 +327,7 @@ export type Database = {
                     id: string
                     name: string
                     payment_type: string | null
+                    tax_rate: number | null
                     updated_at: string | null
                 }
                 Insert: {
@@ -333,6 +337,7 @@ export type Database = {
                     id?: string
                     name: string
                     payment_type?: string | null
+                    tax_rate?: number | null
                     updated_at?: string | null
                 }
                 Update: {
@@ -342,6 +347,7 @@ export type Database = {
                     id?: string
                     name?: string
                     payment_type?: string | null
+                    tax_rate?: number | null
                     updated_at?: string | null
                 }
                 Relationships: []

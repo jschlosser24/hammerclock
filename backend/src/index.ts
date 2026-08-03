@@ -54,6 +54,7 @@ interface InvoiceGenerationRequest {
     items: InvoiceItem[];
     subtotal: number;
     taxPercent: number;
+    taxAmount?: number;
     total: number;
     invoiceNumber: string;
     invoiceDate: string;
@@ -162,6 +163,14 @@ function formatDate(dateString: string): string {
         month: 'long',
         day: 'numeric',
     });
+}
+
+function getInvoiceTaxAmount(options: Pick<InvoiceGenerationRequest, 'subtotal' | 'taxPercent' | 'taxAmount'>): number {
+    if (typeof options.taxAmount === 'number') {
+        return options.taxAmount;
+    }
+
+    return options.subtotal * (options.taxPercent / 100);
 }
 
 function getStripeClient(): Stripe | null {
@@ -737,6 +746,7 @@ function generateClassicInvoice(doc: PDFKit.PDFDocument, options: InvoiceGenerat
 
     // ── Totals ────────────────────────────────────────────────────────────────
     const totalDeposits = Object.values(options.workLogPartialPayments || {}).reduce((s, v) => s + v, 0);
+    const taxAmount = getInvoiceTaxAmount(options);
     const totalsHeight = 75 + (options.taxPercent > 0 ? 15 : 0) + (totalDeposits > 0 ? 15 : 0);
     if (currentY + totalsHeight > safeTotalsBottom) {
         doc.addPage();
@@ -753,7 +763,6 @@ function generateClassicInvoice(doc: PDFKit.PDFDocument, options: InvoiceGenerat
     currentY += 15;
 
     if (options.taxPercent > 0) {
-        const taxAmount = options.subtotal * (options.taxPercent / 100);
         doc.text(`Tax (${options.taxPercent}%):`, tableLeft + tableWidth / 2, currentY, {width: tableWidth / 2, align: 'left'});
         doc.text(formatCurrency(taxAmount), tableLeft + tableWidth / 2, currentY, {width: tableWidth / 2, align: 'right'});
         currentY += 15;
@@ -923,6 +932,7 @@ function generateProfessionalInvoice(doc: PDFKit.PDFDocument, options: InvoiceGe
 
     // ── Final totals ──────────────────────────────────────────────────────────
     const totalDeposits = Object.values(options.workLogPartialPayments || {}).reduce((s, v) => s + v, 0);
+    const taxAmount = getInvoiceTaxAmount(options);
     const totalsHeight = 70 + (options.taxPercent > 0 ? 15 : 0) + (totalDeposits > 0 ? 15 : 0);
     if (tableY + totalsHeight > safeTotalsBottom) {
         doc.addPage();
@@ -939,7 +949,6 @@ function generateProfessionalInvoice(doc: PDFKit.PDFDocument, options: InvoiceGe
     tableY += 15;
 
     if (options.taxPercent > 0) {
-        const taxAmount = options.subtotal * (options.taxPercent / 100);
         doc.text(`Tax (${options.taxPercent}%):`, tableLeft + 250, tableY, {width: tableWidth / 2, align: 'left'});
         doc.text(formatCurrency(taxAmount), tableLeft + tableWidth / 2, tableY, {width: tableWidth / 2, align: 'right'});
         tableY += 15;
@@ -1083,6 +1092,9 @@ app.get('/api/invoice/:invoiceId/public', async (req: Request, res: Response): P
         const payloadItems = getPublicInvoiceItems(payload);
         const payloadSubtotal = typeof payload?.subtotal === 'number' ? payload.subtotal : invoice.total;
         const payloadTaxPercent = typeof payload?.taxPercent === 'number' ? payload.taxPercent : 0;
+        const payloadTaxAmount = typeof payload?.taxAmount === 'number'
+            ? payload.taxAmount
+            : payloadSubtotal * (payloadTaxPercent / 100);
         const client = normalizePublicInvoiceClient(invoice.client);
         const clientName = `${client?.first_name || ''} ${client?.last_name || ''}`.trim() || 'Valued Customer';
 
@@ -1099,6 +1111,7 @@ app.get('/api/invoice/:invoiceId/public', async (req: Request, res: Response): P
             items: payloadItems,
             subtotal: payloadSubtotal,
             taxPercent: payloadTaxPercent,
+            taxAmount: payloadTaxAmount,
         });
     } catch (error) {
         console.error('Public invoice lookup failed:', error);

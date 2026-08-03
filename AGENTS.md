@@ -66,14 +66,15 @@ See **`docs/YOUTRACK_WORKFLOW.md`** for full setup instructions.
 
 The app has two parallel surfaces for every core feature:
 
-| Global/Bulk surface | Individual client surface |
-|---|---|
-| `app/(tabs)/(work)/tracking.tsx` | `app/(client)/client/(tabs)/work.tsx` |
-| `app/(tabs)/(invoices)/bulk-invoice.tsx` | `app/(client)/client/(tabs)/invoice.tsx` |
-| `app/(tabs)/(invoices)/history.tsx` | `app/(client)/client/(tabs)/history.tsx` |
-| `app/(tabs)/(work)/itemized.tsx` | `app/(client)/client/(tabs)/itemized.tsx` |
+| Global/Bulk surface                      | Individual client surface                 |
+|------------------------------------------|-------------------------------------------|
+| `app/(tabs)/(work)/tracking.tsx`         | `app/(client)/client/(tabs)/work.tsx`     |
+| `app/(tabs)/(invoices)/bulk-invoice.tsx` | `app/(client)/client/(tabs)/invoice.tsx`  |
+| `app/(tabs)/(invoices)/history.tsx`      | `app/(client)/client/(tabs)/history.tsx`  |
+| `app/(tabs)/(work)/itemized.tsx`         | `app/(client)/client/(tabs)/itemized.tsx` |
 
-When implementing a story, always check both surfaces and keep them in sync. The individual client tabs are pre-scoped to a single client but must expose the same fields, controls, and logic as their global counterparts.
+When implementing a story, always check both surfaces and keep them in sync. The individual client tabs are pre-scoped
+to a single client but must expose the same fields, controls, and logic as their global counterparts.
 
 ---
 
@@ -178,6 +179,8 @@ When implementing a story, always check both surfaces and keep them in sync. The
 **Owns:**
 
 - SQL migration authoring and migration order correctness.
+- **All schema changes for a single story must be combined into one `.sql` file** (e.g., `20_HC25_tax_rate.sql`). Never
+  split a story's migrations across multiple files.
 - Type alignment with generated DB types.
 - Query/RLS-aware data access patterns.
 

@@ -35,6 +35,7 @@ import {useColorScheme} from '@/components/useColorScheme';
 import {formatDateDisplay} from '@/lib/dateUtils';
 import {useSupabaseClient} from '@/lib/useSupabaseClient';
 import {InvoiceInsert} from '@/lib/types';
+import {calculateResolvedTaxSummary, calculateTaxAmount, formatTaxPercent, parseNumericValue, sanitizeTaxRateInput} from '@/lib/taxUtils';
 
 const APP_BASE_URL = process.env.EXPO_PUBLIC_APP_URL || 'http://localhost:8081';
 
@@ -80,6 +81,7 @@ export default function InvoiceTab() {
     const [showEndDatePicker, setShowEndDatePicker] = useState(false);
     const [showDueDatePicker, setShowDueDatePicker] = useState(false);
     const [taxPercent, setTaxPercent] = useState('0.00');
+    const [isTaxManuallyEdited, setIsTaxManuallyEdited] = useState(false);
     const [materialPartialPayments, setMaterialPartialPayments] = useState<{ [key: string]: number }>({});
 
     // Fetch client data when client ID changes
@@ -132,6 +134,26 @@ export default function InvoiceTab() {
         }
     }, [materialItems, selectAllMaterials]);
 
+    const selectedItems = invoiceItems.filter(
+        (item) =>
+            (item.type === 'work' && selectedWorkLogIds.has(item.id)) ||
+            (item.type === 'material' && selectedMaterialIds.has(item.id))
+    );
+    const selectedSubtotal = selectedItems.reduce((sum, item) => sum + item.total, 0);
+    const defaultTaxSummary = calculateResolvedTaxSummary(selectedItems);
+    const currentTaxPercent = isTaxManuallyEdited
+        ? parseNumericValue(taxPercent) ?? 0
+        : defaultTaxSummary.effectiveTaxPercent;
+    const selectedTaxAmount = isTaxManuallyEdited
+        ? calculateTaxAmount(selectedSubtotal, currentTaxPercent)
+        : defaultTaxSummary.taxAmount;
+
+    useEffect(() => {
+        if (!isTaxManuallyEdited) {
+            setTaxPercent(formatTaxPercent(defaultTaxSummary.effectiveTaxPercent));
+        }
+    }, [defaultTaxSummary.effectiveTaxPercent, isTaxManuallyEdited]);
+
     const handleGenerateInvoice = async (actionType: 'download' | 'print' | 'send') => {
         try {
             if (!client || !user || !clientId) {
@@ -152,14 +174,8 @@ export default function InvoiceTab() {
             setIsGenerating(true);
 
             // Filter selected items from precomputed invoice items
-            const selectedItems = invoiceItems.filter(
-                (item) =>
-                    (item.type === 'work' && selectedWorkLogIds.has(item.id)) ||
-                    (item.type === 'material' && selectedMaterialIds.has(item.id))
-            );
-
-            const subtotal = selectedItems.reduce((sum, item) => sum + item.total, 0);
-            const taxAmount = subtotal * (parseFloat(taxPercent) || 0) / 100;
+            const subtotal = selectedSubtotal;
+            const taxAmount = selectedTaxAmount;
             const workLogPartialPayments: Record<string, number> = {};
             workLogs.forEach((log) => {
                 if (selectedWorkLogIds.has(log.id) && log.paid_amount != null && log.paid_amount > 0) {
@@ -176,7 +192,8 @@ export default function InvoiceTab() {
                 user,
                 items: selectedItems,
                 subtotal,
-                taxPercent: parseFloat(taxPercent) || 0,
+                taxPercent: currentTaxPercent,
+                taxAmount,
                 total,
                 invoiceNumber,
                 invoiceDate: endDate,
@@ -285,13 +302,6 @@ export default function InvoiceTab() {
         );
     }
 
-    const selectedItems = invoiceItems.filter(
-        (item) =>
-            (item.type === 'work' && selectedWorkLogIds.has(item.id)) ||
-            (item.type === 'material' && selectedMaterialIds.has(item.id))
-    );
-    const selectedSubtotal = selectedItems.reduce((sum, item) => sum + item.total, 0);
-    const selectedTaxAmount = selectedSubtotal * (parseFloat(taxPercent) || 0) / 100;
     const workLogPartialPayments: Record<string, number> = {};
     workLogs.forEach((log) => {
         if (selectedWorkLogIds.has(log.id) && log.paid_amount != null && log.paid_amount > 0) {
@@ -1228,7 +1238,10 @@ export default function InvoiceTab() {
                             </Text>
                             <View className="flex-row items-center gap-2 w-1/3">
                                 <Pressable
-                                    onPress={() => setTaxPercent('0.00')}
+                                    onPress={() => {
+                                        setIsTaxManuallyEdited(false);
+                                        setTaxPercent(formatTaxPercent(defaultTaxSummary.effectiveTaxPercent));
+                                    }}
                                     className="px-2 py-1 bg-muted/20 rounded active:opacity-70"
                                 >
                                     <Text className="text-xs text-muted dark:text-muted-dark font-semibold">Reset</Text>
@@ -1236,15 +1249,8 @@ export default function InvoiceTab() {
                                 <TextInput
                                     value={taxPercent}
                                     onChangeText={(text) => {
-                                        // Allow only numbers and one decimal point, limit to 2 decimal places
-                                        const cleaned = text.replace(/[^0-9.]/g, '');
-                                        const parts = cleaned.split('.');
-                                        if (parts.length <= 2) {
-                                            const formatted = parts.length === 2
-                                                ? parts[0] + '.' + parts[1].substring(0, 2)
-                                                : parts[0];
-                                            setTaxPercent(formatted === '' ? '0' : formatted);
-                                        }
+                                        setIsTaxManuallyEdited(true);
+                                        setTaxPercent(sanitizeTaxRateInput(text));
                                     }}
                                     placeholder="0.00"
                                     keyboardType="decimal-pad"
@@ -1265,7 +1271,7 @@ export default function InvoiceTab() {
                             {parseFloat(taxPercent) > 0 && (
                                 <View className="flex-row justify-between items-center mb-2">
                                     <Text className="text-sm text-muted dark:text-muted-dark">
-                                        Tax ({taxPercent}%):
+                                        Tax ({formatTaxPercent(currentTaxPercent)}%):
                                     </Text>
                                     <Text className="font-semibold text-foreground dark:text-foreground-dark">
                                         ${selectedTaxAmount.toFixed(2)}
@@ -1291,6 +1297,9 @@ export default function InvoiceTab() {
                                     ${selectedTotal.toFixed(2)}
                                 </Text>
                             </View>
+                            <Text className="text-xs text-muted dark:text-muted-dark mt-2">
+                                {isTaxManuallyEdited ? 'Custom tax override applied.' : 'Auto-filled from selected job type and client tax rates.'}
+                            </Text>
                         </View>
                     </View>
 

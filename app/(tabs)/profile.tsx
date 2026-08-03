@@ -22,6 +22,7 @@ import {Footer} from '@/components/Footer';
 import {Ionicons} from '@expo/vector-icons';
 import {useSupabaseClient} from '@/lib/useSupabaseClient';
 import {pickImage, uploadLogoToSupabase} from '@/lib/logoUpload';
+import {formatTaxPercent, parseNumericValue, sanitizeTaxRateInput} from '@/lib/taxUtils';
 
 
 export default function Profile() {
@@ -49,6 +50,7 @@ export default function Profile() {
     const [jobTypeName, setJobTypeName] = useState('');
     const [jobTypePrice, setJobTypePrice] = useState('');
     const [jobTypePaymentType, setJobTypePaymentType] = useState('one-time');
+    const [jobTypeTaxRate, setJobTypeTaxRate] = useState('');
     const [editingJobType, setEditingJobType] = useState<JobType | null>(null);
     const [jobTypeSaving, setJobTypeSaving] = useState(false);
 
@@ -212,6 +214,12 @@ export default function Profile() {
             return;
         }
 
+        const parsedTaxRate = parseNumericValue(jobTypeTaxRate);
+        if (parsedTaxRate != null && (parsedTaxRate < 0 || parsedTaxRate > 100)) {
+            showSnackbar('Tax rate must be between 0 and 100', 'warning');
+            return;
+        }
+
         try {
             setJobTypeSaving(true);
 
@@ -221,6 +229,7 @@ export default function Profile() {
                     name: jobTypeName.trim(),
                     default_price: price.toString(),
                     payment_type: jobTypePaymentType,
+                    tax_rate: parsedTaxRate ?? null,
                     updated_at: new Date().toISOString(),
                 });
             } else {
@@ -230,6 +239,7 @@ export default function Profile() {
                     name: jobTypeName.trim(),
                     default_price: price.toString(),
                     payment_type: jobTypePaymentType,
+                    tax_rate: parsedTaxRate ?? null,
                 });
             }
 
@@ -237,6 +247,7 @@ export default function Profile() {
             setJobTypeName('');
             setJobTypePrice('');
             setJobTypePaymentType('one-time');
+            setJobTypeTaxRate('');
             setEditingJobType(null);
         } catch (err: any) {
             showSnackbar(`Error: ${err.message}`, 'error');
@@ -251,6 +262,7 @@ export default function Profile() {
         setJobTypeName(jobType.name);
         setJobTypePrice(jobType.default_price.toString());
         setJobTypePaymentType(jobType.payment_type);
+        setJobTypeTaxRate(jobType.tax_rate != null ? formatTaxPercent(jobType.tax_rate) : '');
     };
 
     // Handle canceling edit
@@ -259,6 +271,7 @@ export default function Profile() {
         setJobTypeName('');
         setJobTypePrice('');
         setJobTypePaymentType('one-time');
+        setJobTypeTaxRate('');
     };
 
     // Handle price input to only allow valid dollar amounts
@@ -597,6 +610,21 @@ export default function Profile() {
                                         editable={!jobTypeSaving}
                                     />
                                 </View>
+                                <View className="w-32">
+                                    <Text
+                                        className="text-xs font-semibold text-foreground dark:text-foreground-dark mb-1">
+                                        Tax Rate (%)
+                                    </Text>
+                                    <TextInput
+                                        placeholder="0.00"
+                                        placeholderTextColor="#9ca3af"
+                                        className="px-3 py-2 bg-input dark:bg-input-dark text-foreground dark:text-foreground-dark rounded-lg border border-border dark:border-border-dark"
+                                        value={jobTypeTaxRate}
+                                        onChangeText={(text) => setJobTypeTaxRate(sanitizeTaxRateInput(text))}
+                                        keyboardType="decimal-pad"
+                                        editable={!jobTypeSaving}
+                                    />
+                                </View>
                             </View>
 
                             {/* Payment Type Selection */}
@@ -701,6 +729,10 @@ export default function Profile() {
                                                     <Text
                                                         className={`text-xs font-semibold ${jobType.payment_type === 'hourly' ? 'text-blue-500' : 'text-primary'}`}>
                                                         {jobType.payment_type === 'hourly' ? '/hour' : 'One-Time'}
+                                                    </Text>
+                                                    <Text
+                                                        className="text-xs text-muted-foreground dark:text-muted-foreground-dark">
+                                                        Tax {formatTaxPercent(jobType.tax_rate ?? 0)}%
                                                     </Text>
                                                 </View>
                                             </View>

@@ -14,6 +14,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {useSupabaseClient} from '@/lib/useSupabaseClient';
 import {Client, JobType, MaterialItem, WorkLog} from '@/lib/types';
 import {InvoiceItem} from './useInvoice';
+import {resolveTaxRate} from '@/lib/taxUtils';
 
 
 // WorkLog with job_type relation included
@@ -124,7 +125,7 @@ export function useBulkInvoice(): UseBulkInvoiceReturn {
     );
 
     const getInvoiceItemsForClient = useCallback(
-        async (logs: any[], materials: MaterialItem[], clientId: string): Promise<InvoiceItem[]> => {
+        async (logs: WorkLogWithJobType[], materials: MaterialItem[], clientId: string): Promise<InvoiceItem[]> => {
             const items: InvoiceItem[] = [];
 
             // Fetch client-specific job type pricing
@@ -143,7 +144,9 @@ export function useBulkInvoice(): UseBulkInvoiceReturn {
                 const clientJobType = clientJobTypeMap.get(jobType?.id);
 
                 // Use correct field names: price (client-specific) or default_price (job type default)
-                const price = clientJobType ? parseFloat(clientJobType.price) : (jobType?.default_price || 0);
+                const price = clientJobType
+                    ? parseFloat(clientJobType.price)
+                    : parseFloat(jobType?.default_price?.toString() || '0');
                 const paymentType = clientJobType?.payment_type || jobType?.payment_type || 'one-time';
 
                 let quantity = 1;
@@ -161,6 +164,7 @@ export function useBulkInvoice(): UseBulkInvoiceReturn {
                     quantity,
                     unit_price: unitPrice,
                     total: quantity * unitPrice,
+                    tax_rate: resolveTaxRate(jobType?.tax_rate, clientJobType?.tax_rate),
                 });
             });
 
@@ -174,6 +178,7 @@ export function useBulkInvoice(): UseBulkInvoiceReturn {
                     quantity: material.quantity,
                     unit_price: material.unit_price,
                     total,
+                    tax_rate: 0,
                 });
             });
 
@@ -199,4 +204,3 @@ export function useBulkInvoice(): UseBulkInvoiceReturn {
         getClientInvoiceData,
     };
 }
-

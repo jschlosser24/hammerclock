@@ -147,9 +147,18 @@ export default function BulkInvoiceTab() {
                             (item.type === 'material' && clientItems.materialIds.has(item.id))
                     );
 
+                    // Collect work log paid_amounts for selected work logs
+                    const workLogPartialPayments: Record<string, number> = {};
+                    clientData.workLogs.forEach((log) => {
+                        if (clientItems.workLogIds.has(log.id) && log.paid_amount != null && log.paid_amount > 0) {
+                            workLogPartialPayments[log.id] = log.paid_amount;
+                        }
+                    });
+                    const totalWorkLogDeposits = Object.values(workLogPartialPayments).reduce((sum, v) => sum + v, 0);
+
                     const subtotal = selectedItems.reduce((sum, item) => sum + item.total, 0);
                     const taxAmount = subtotal * (parseFloat(taxPercent) || 0) / 100;
-                    const total = subtotal + taxAmount;
+                    const total = Math.max(0, subtotal + taxAmount - totalWorkLogDeposits);
 
                     // Generate invoice metadata
                     const invoiceNumber = generateInvoiceNumber(
@@ -169,6 +178,7 @@ export default function BulkInvoiceTab() {
                         dueDate: dueDate,
                         format: selectedFormat,
                         materialPartialPayments: materialPartialPaymentsByClient[clientId] || {},
+                        workLogPartialPayments,
                     };
 
                     if (!userId) {

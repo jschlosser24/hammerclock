@@ -48,7 +48,7 @@ export default function RevenueCard({onEdit}: RevenueCardProps) {
 
     useEffect(() => {
         // Calculate revenue
-        let completed = 0;
+        let collected = 0;
         let total = 0;
 
         workLogs.forEach(log => {
@@ -60,12 +60,17 @@ export default function RevenueCard({onEdit}: RevenueCardProps) {
                 : parseFloat(jobType.default_price || '0');
 
             total += price;
-            if (log.is_completed) {
-                completed += price;
+
+            if (log.paid_amount != null && log.paid_amount > 0) {
+                // A deposit/partial payment was recorded — use that as collected amount
+                collected += log.paid_amount;
+            } else if (log.is_completed) {
+                // No deposit, but job is complete — full price collected
+                collected += price;
             }
         });
 
-        setRevenue({completed, total});
+        setRevenue({completed: collected, total});
     }, [workLogs, jobTypes]);
 
 
@@ -123,7 +128,7 @@ export default function RevenueCard({onEdit}: RevenueCardProps) {
                 <View className="gap-3">
                     <View className="p-3 rounded-lg bg-background dark:bg-background-dark">
                         <Text className="text-xs text-muted-foreground dark:text-muted-foreground-dark mb-1">
-                            Completed
+                            Collected (Completed + Deposits)
                         </Text>
                         <Text className="text-2xl font-bold text-green-500">
                             ${revenue.completed.toFixed(2)}

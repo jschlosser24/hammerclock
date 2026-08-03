@@ -62,6 +62,7 @@ interface InvoiceGenerationRequest {
     paymentLink?: string;
     customerPortalUrl?: string;
     includeQrCode?: boolean;
+    workLogPartialPayments?: { [key: string]: number };
 }
 
 interface BulkInvoiceRequest {
@@ -735,7 +736,8 @@ function generateClassicInvoice(doc: PDFKit.PDFDocument, options: InvoiceGenerat
     }
 
     // ── Totals ────────────────────────────────────────────────────────────────
-    const totalsHeight = 75 + (options.taxPercent > 0 ? 15 : 0);
+    const totalDeposits = Object.values(options.workLogPartialPayments || {}).reduce((s, v) => s + v, 0);
+    const totalsHeight = 75 + (options.taxPercent > 0 ? 15 : 0) + (totalDeposits > 0 ? 15 : 0);
     if (currentY + totalsHeight > safeTotalsBottom) {
         doc.addPage();
         currentY = 50;
@@ -757,8 +759,16 @@ function generateClassicInvoice(doc: PDFKit.PDFDocument, options: InvoiceGenerat
         currentY += 15;
     }
 
+    if (totalDeposits > 0) {
+        doc.fillColor('#059669');
+        doc.text('Deposits Received:', tableLeft + tableWidth / 2, currentY, {width: tableWidth / 2, align: 'left'});
+        doc.text(`-${formatCurrency(totalDeposits)}`, tableLeft + tableWidth / 2, currentY, {width: tableWidth / 2, align: 'right'});
+        doc.fillColor('black');
+        currentY += 15;
+    }
+
     doc.fontSize(12).font('Helvetica-Bold');
-    doc.text('TOTAL:', tableLeft + tableWidth / 2, currentY, {width: tableWidth / 2, align: 'left'});
+    doc.text('TOTAL DUE:', tableLeft + tableWidth / 2, currentY, {width: tableWidth / 2, align: 'left'});
     doc.text(formatCurrency(options.total), tableLeft + tableWidth / 2, currentY, {width: tableWidth / 2, align: 'right'});
     doc.moveTo(tableLeft + 250, currentY + 20).lineTo(tableLeft + tableWidth, currentY + 20).stroke();
 
@@ -912,7 +922,8 @@ function generateProfessionalInvoice(doc: PDFKit.PDFDocument, options: InvoiceGe
     }
 
     // ── Final totals ──────────────────────────────────────────────────────────
-    const totalsHeight = 70 + (options.taxPercent > 0 ? 15 : 0);
+    const totalDeposits = Object.values(options.workLogPartialPayments || {}).reduce((s, v) => s + v, 0);
+    const totalsHeight = 70 + (options.taxPercent > 0 ? 15 : 0) + (totalDeposits > 0 ? 15 : 0);
     if (tableY + totalsHeight > safeTotalsBottom) {
         doc.addPage();
         tableY = 50;
@@ -934,8 +945,16 @@ function generateProfessionalInvoice(doc: PDFKit.PDFDocument, options: InvoiceGe
         tableY += 15;
     }
 
+    if (totalDeposits > 0) {
+        doc.fillColor('#059669');
+        doc.text('Deposits Received:', tableLeft + 250, tableY, {width: tableWidth / 2, align: 'left'});
+        doc.text(`-${formatCurrency(totalDeposits)}`, tableLeft + tableWidth / 2, tableY, {width: tableWidth / 2, align: 'right'});
+        doc.fillColor('black');
+        tableY += 15;
+    }
+
     doc.fontSize(12).font('Helvetica-Bold');
-    doc.text('TOTAL:', tableLeft + 250, tableY, {width: tableWidth / 2, align: 'left'});
+    doc.text('TOTAL DUE:', tableLeft + 250, tableY, {width: tableWidth / 2, align: 'left'});
     doc.text(formatCurrency(options.total), tableLeft + tableWidth / 2, tableY, {width: tableWidth / 2, align: 'right'});
     tableY += 20;
     doc.moveTo(tableLeft + 250, tableY).lineTo(tableLeft + tableWidth, tableY).stroke();

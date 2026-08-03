@@ -50,6 +50,7 @@ export default function Tracking() {
     const [selectedJobType, setSelectedJobType] = useState<string | null>(null);
     const [hours, setHours] = useState('');
     const [price, setPrice] = useState('');
+    const [paidAmount, setPaidAmount] = useState('');
     const [isCompleted, setIsCompleted] = useState(false);
     const [notes, setNotes] = useState('');
     const [saving, setSaving] = useState(false);
@@ -156,6 +157,7 @@ export default function Tracking() {
                 setHours(log.hours?.toString() || '');
                 setIsCompleted(log.is_completed);
                 setNotes(log.notes || '');
+                setPaidAmount(log.paid_amount?.toString() || '');
                 const defaultPrice = jobTypes.find(j => j.id === log.job_type_id)?.default_price || '';
                 setPrice(log.price?.toString() || defaultPrice);
             }
@@ -168,6 +170,7 @@ export default function Tracking() {
             setIsCompleted(false);
             setNotes('');
             setPrice('');
+            setPaidAmount('');
         }
         setShowModal(true);
     };
@@ -193,6 +196,7 @@ export default function Tracking() {
                 await updateWorkLog(editingLogId, {
                     hours: paymentType === 'hourly' ? parseFloat(hours) : null,
                     price: price ? parseFloat(price) : null,
+                    paid_amount: paidAmount ? parseFloat(paidAmount) : null,
                     is_completed: isCompleted,
                     notes: notes || null,
                     updated_at: new Date().toISOString(),
@@ -205,6 +209,7 @@ export default function Tracking() {
                     work_date: selectedDate,
                     hours: paymentType === 'hourly' ? parseFloat(hours) : null,
                     price: price ? parseFloat(price) : null,
+                    paid_amount: paidAmount ? parseFloat(paidAmount) : null,
                     is_completed: isCompleted,
                     notes: notes || null,
                 });
@@ -542,6 +547,32 @@ export default function Tracking() {
                                                                         </View>
                                                                     </View>
 
+                                                                    {/* Paid / Outstanding */}
+                                                                    {log.paid_amount != null && log.paid_amount > 0 && (() => {
+                                                                        const fullPrice = isHourly && log.hours
+                                                                            ? getEffectiveRate(log) * log.hours
+                                                                            : getEffectiveRate(log);
+                                                                        const outstanding = Math.max(0, fullPrice - log.paid_amount);
+                                                                        return (
+                                                                            <View className="flex-row items-center justify-between mb-2">
+                                                                                <View className="flex-row items-center gap-2">
+                                                                                    <View className="px-1.5 py-0.5 bg-green-500/20 rounded">
+                                                                                        <Text className="text-xs text-green-500 font-semibold">
+                                                                                            Paid: ${log.paid_amount.toFixed(2)}
+                                                                                        </Text>
+                                                                                    </View>
+                                                                                    {outstanding > 0 && (
+                                                                                        <View className="px-1.5 py-0.5 bg-yellow-500/20 rounded">
+                                                                                            <Text className="text-xs text-yellow-600 font-semibold">
+                                                                                                Due: ${outstanding.toFixed(2)}
+                                                                                            </Text>
+                                                                                        </View>
+                                                                                    )}
+                                                                                </View>
+                                                                            </View>
+                                                                        );
+                                                                    })()}
+
                                                                     <View
                                                                         className="flex-row items-center justify-between gap-3">
                                                                         {log.notes ? (
@@ -731,6 +762,26 @@ export default function Tracking() {
                                         </Text>
                                     </View>
                                 )}
+
+                                {/* Amount Paid (Deposit) */}
+                                <View className="mb-4">
+                                    <Text style={{color: isDark ? '#f1f5f9' : '#0f172a'}}
+                                          className="text-sm font-semibold mb-2">
+                                        Amount Paid
+                                    </Text>
+                                    <TextInput
+                                        placeholder="0.00"
+                                        placeholderTextColor={isDark ? '#64748b' : '#9ca3af'}
+                                        keyboardType="decimal-pad"
+                                        className={`px-3 py-2 rounded-lg border ${isDark ? 'bg-input-dark text-foreground-dark border-border-dark' : 'bg-input text-foreground border-border'}`}
+                                        value={paidAmount}
+                                        onChangeText={setPaidAmount}
+                                        editable={!saving}
+                                    />
+                                    <Text style={{color: isDark ? '#94a3b8' : '#64748b'}} className="text-xs mt-1">
+                                        Optional — record a deposit or partial payment received
+                                    </Text>
+                                </View>
 
                                 {/* Notes */}
                                 <View className="mb-4">

@@ -21,6 +21,7 @@ export interface WorkLog {
     work_date: string;
     hours: number | null;
     price: number | null;
+    paid_amount: number | null;
     is_completed: boolean;
     is_paid: boolean;
     notes: string | null;
@@ -35,6 +36,7 @@ export interface WorkLogInsert {
     work_date: string;
     hours?: number | null;
     price?: number | null;
+    paid_amount?: number | null;
     is_completed?: boolean;
     notes?: string | null;
 }
@@ -44,6 +46,7 @@ interface WorkLogUpdate {
     recurring_job_id?: string | null;
     hours?: number | null;
     price?: number | null;
+    paid_amount?: number | null;
     is_completed?: boolean;
     notes?: string | null;
     updated_at?: string;

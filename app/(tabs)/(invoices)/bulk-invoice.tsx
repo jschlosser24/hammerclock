@@ -378,7 +378,7 @@ export default function BulkInvoiceTab() {
 
     return (
         <SafeAreaView className="flex-1 bg-background dark:bg-background-dark">
-            <ScrollView className="flex-1" contentContainerStyle={{paddingBottom: 20}}>
+            <ScrollView className="flex-1" contentContainerStyle={{paddingBottom: 20, width: '100%'}}>
                 <View className="p-4">
                     {/* Date Range Selection */}
                     <Text className="text-lg font-bold text-foreground dark:text-foreground-dark mb-4">

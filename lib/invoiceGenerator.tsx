@@ -32,6 +32,7 @@ export interface InvoiceGenerationOptions {
     customerPortalUrl?: string;
     includeQrCode?: boolean;
     materialPartialPayments?: { [key: string]: number }; // Maps material item ID to paid amount
+    workLogPartialPayments?: { [key: string]: number }; // Maps work log ID to paid_amount
 }
 
 // Backend API configuration
